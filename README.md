@@ -1,6 +1,6 @@
 # Ruang Bertumbuh
 
-LMS kecil untuk mata kuliah **Struktur Atom** (16 pertemuan): materi, animasi, simulasi, kuis, tugas, dan rekap nilai, ditambah tab **Materi Seminar** yang terpisah dari perkuliahan.
+LMS kecil untuk mata kuliah **Struktur Atom** (16 pertemuan): materi, animasi, simulasi, kuis, tugas, dan rekap nilai, ditambah tab **Materi Seminar** yang terpisah dari perkuliahan dan tab **Materi BabyShark** khusus tim bimbingan (PKM, lomba, Tugas Akhir).
 
 Daftar pertemuan, RPS, dan materi seminar terbuka untuk umum. Isi materi, kuis, tugas, dan nilai hanya bisa dibuka mahasiswa yang terdaftar.
 
@@ -26,6 +26,7 @@ Repo ini **tidak** memuat isi materi kuliah, kunci jawaban, atau data mahasiswa.
 - Buka/tutup pertemuan, isi UTS/UAS/kehadiran, nilai tugas, unduh rekap CSV.
 - Lupa kata sandi: **Reset akun**, lalu beri kode aktivasi baru. Nilai tidak hilang.
 - **Materi seminar**: tambahkan dari **Rekap Dosen → Materi seminar** (judul, acara, audiens, durasi, tautan). Tampil untuk umum; taruh berkas di Google Drive atau Canva lalu tempel tautannya.
+- **Tim BabyShark**: tambahkan anggota (`NIM;Nama`) atau centang kolom BabyShark, lalu isi materinya di **Rekap Dosen → Materi BabyShark**. Anggota yang bukan peserta kuliah tidak bisa membuka materi kuliah.
 - Menambah materi kuliah: isi tabel `meeting_content`, `questions`, `answer_keys` (urutan soal mulai dari 1), lalu buka pertemuannya.
 
 ## Rumus nilai
