@@ -34,7 +34,7 @@ button{font:inherit;color:#fff;background:var(--btn);border:1px solid var(--btn)
 .sat{position:absolute;transform:translate(-50%,-28px);width:120px;text-align:center;color:var(--fg);font-size:.74rem;font-weight:700;line-height:1.25}
 .sat i{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 7px;border-radius:14px;color:#fff;background:var(--c);box-shadow:0 10px 22px color-mix(in srgb,var(--c) 40%,transparent);transition:.2s}.sat i svg.i{width:27px;height:27px}.sat:hover i{transform:translateY(-4px)}
 .head{display:flex;justify-content:space-between;align-items:end;border-bottom:1px solid var(--line);margin-bottom:24px}.head h2{margin:0 0 12px}.head a{margin-bottom:14px;font-weight:600;font-size:.88rem}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:36px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:36px}
 .tab{display:flex;gap:16px;align-items:flex-start;text-align:left;padding:20px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--text)}
 .tab i{display:grid;place-items:center;width:44px;height:44px;border-radius:6px;background:var(--panel2);color:var(--muted);flex:none}.tab i svg.i{width:22px;height:22px}
 .tab b{color:var(--fg);font-size:1.07rem}.tab small{font:400 .82rem 'JetBrains Mono',monospace;color:var(--muted);margin-left:8px}.tab span{display:block;font-size:.88rem;margin-top:4px}
@@ -84,3 +84,4 @@ dialog{width:min(560px,92vw);border:1px solid var(--line);border-radius:12px;bac
 }
 @media(min-width:861px){#side.shut{display:none}}
 #materi{scroll-margin-top:64px}
+.form2 select{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--input);color:var(--fg)}h3.sec{margin-top:28px}

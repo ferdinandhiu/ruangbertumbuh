@@ -19,7 +19,7 @@
       if (!s) return null;
       const p = ok(await sb.from('profiles').select('nim').eq('id', s.user.id).maybeSingle());
       if (!p) { await sb.auth.signOut(); return null; }
-      return ok(await sb.from('roster').select('nim,nama,role').eq('nim', p.nim).single());
+      return ok(await sb.from('roster').select('nim,nama,role,matkul,babyshark').eq('nim', p.nim).single());
     },
     async login(nim, password) { ok(await sb.auth.signInWithPassword({ email: email(nim), password })); },
     async activate(nim, kode, password) {
@@ -43,7 +43,16 @@
     async removeSeminar(id) { ok(await sb.from('seminar').delete().eq('id', id)); },
     async quizMeetings() { return [...new Set(ok(await sb.from('questions').select('nomor')).map(r => r.nomor))]; },
     async roster() { return all('roster', 'nim'); },
-    async addRoster(rows) { ok(await sb.from('roster').upsert(rows, { onConflict: 'nim', ignoreDuplicates: true })); },
+    // grup: 'matkul' atau 'babyshark'. NIM yang sudah ada hanya ditambah keanggotaannya.
+    async addRoster(rows, grup = 'matkul') {
+      const baru = rows.map(r => ({ ...r, matkul: grup === 'matkul', babyshark: grup === 'babyshark' }));
+      ok(await sb.from('roster').upsert(baru, { onConflict: 'nim', ignoreDuplicates: true }));
+      ok(await sb.from('roster').update({ [grup]: true }).in('nim', rows.map(r => r.nim)));
+    },
+    async setBabyShark(nim, on) { ok(await sb.from('roster').update({ babyshark: on }).eq('nim', nim)); },
+    async babyshark() { return all('babyshark', 'id'); },
+    async addBabyShark(row) { ok(await sb.from('babyshark').insert(row)); },
+    async removeBabyShark(id) { ok(await sb.from('babyshark').delete().eq('id', id)); },
     async removeStudent(nim) { await this.resetAccount(nim); ok(await sb.from('roster').delete().eq('nim', nim).eq('role', 'mahasiswa')); },
     async resetAccount(nim) { ok(await sb.rpc('reset_account', { p_nim: nim })); },
     async saveScore(row) { ok(await sb.from('scores').upsert(row)); },
