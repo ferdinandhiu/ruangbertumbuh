@@ -33,7 +33,7 @@
       const g = axes(c, 'r / a₀');
       const X = r => 40 + (c.width-70)*r/max, Y = p => c.height-30 - (c.height-50)*p/top;
       for (let i = 0; i <= 6; i++) g.fillText((max*i/6).toFixed(1), X(max*i/6)-10, c.height-14);
-      g.strokeStyle = '#0f766e'; g.lineWidth = 3; g.beginPath();
+      g.strokeStyle = '#1e3a8a'; g.lineWidth = 3; g.beginPath();
       pts.forEach(([r,p],i) => i ? g.lineTo(X(r),Y(p)) : g.moveTo(X(r),Y(p))); g.stroke();
       $('#info').innerHTML = `Simpul radial: <b>${n-l-1}</b> · simpul sudut: <b>${l}</b> · puncak tertinggi di <b>${peak.toFixed(2)} a₀</b> · ⟨r⟩ = <b>${((3*n*n-l*(l+1))/(2*Z)).toFixed(2)} a₀</b> · E = <b>${(-EH*Z*Z/(2*n*n)).toFixed(2)} eV</b>`;
     };
@@ -54,7 +54,7 @@
       const density = (x,z) => { const r = Math.hypot(x,z); return f(r,1)**2 * ang(r ? z/r : 1); };
       let top = 0;
       for (let i = 0; i <= 200; i++) { const r = L*i/200; top = Math.max(top, density(0,r), density(r,0), density(r*.707,r*.707)); }
-      g.clearRect(0,0,c.width,c.height); g.fillStyle = 'rgba(15,118,110,.55)';
+      g.clearRect(0,0,c.width,c.height); g.fillStyle = 'rgba(30,58,138,.55)';
       let dots = 0;
       const step = () => {
         if (id !== run || !c.isConnected) return;
@@ -98,7 +98,7 @@
     });
     const awan = z => {
       a.clearRect(0,0,260,260);
-      titik.forEach(([x,y],i) => { a.fillStyle = i % 2 ? '#0f766e' : '#d97706'; a.fillRect(130 + 55*x/z, 130 - 55*y/z, 1.8, 1.8); });
+      titik.forEach(([x,y],i) => { a.fillStyle = i % 2 ? '#1e3a8a' : '#d97706'; a.fillRect(130 + 55*x/z, 130 - 55*y/z, 1.8, 1.8); });
       a.fillStyle = '#b91c1c'; a.beginPath(); a.arc(130,130,4,0,7); a.fill();
     };
     const E = z => z*z - 27*z/8;
@@ -108,9 +108,9 @@
       [1,1.2,1.4,1.6,1.8,2,2.2,2.4].forEach(v => g.fillText(v, X(v)-8, c.height-14));
       g.strokeStyle = '#d97706'; g.setLineDash([6,4]); g.beginPath(); g.moveTo(40,Y(-2.9037)); g.lineTo(c.width-10,Y(-2.9037)); g.stroke(); g.setLineDash([]);
       g.fillStyle = '#b45309'; g.fillText('eksperimen −2,904 Eh', c.width-190, Y(-2.9037)+18);
-      g.strokeStyle = '#0f766e'; g.lineWidth = 3; g.beginPath();
+      g.strokeStyle = '#1e3a8a'; g.lineWidth = 3; g.beginPath();
       for (let v = 1; v <= 2.4001; v += .01) v === 1 ? g.moveTo(X(v),Y(E(v))) : g.lineTo(X(v),Y(E(v)));
-      g.stroke(); g.fillStyle = '#0f766e'; g.beginPath(); g.arc(X(z),Y(E(z)),7,0,7); g.fill();
+      g.stroke(); g.fillStyle = '#1e3a8a'; g.beginPath(); g.arc(X(z),Y(E(z)),7,0,7); g.fill();
       $('#v').textContent = z.toFixed(4); awan(z);
       $('#out').innerHTML = `E(ζ) = <b>${E(z).toFixed(4)} Eh</b> = <b>${(E(z)*EH).toFixed(2)} eV</b>. Cari ζ yang memberi energi paling rendah.`;
     };

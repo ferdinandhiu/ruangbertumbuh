@@ -1,76 +1,165 @@
 (() => {
-  const app = document.getElementById('app'), top = document.getElementById('top');
+  const app = document.getElementById('app'), top = document.getElementById('top'), side = document.getElementById('side'), cari = document.getElementById('cari');
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const avg = a => a.length ? a.reduce((x,y) => x+y, 0)/a.length : 0;
   const fmt = v => Number(v).toFixed(2);
   // Batas huruf mutu: sesuaikan dengan pedoman akademik yang berlaku.
   const huruf = n => [[80,'A'],[75,'B+'],[70,'B'],[65,'C+'],[60,'C'],[50,'D'],[0,'E']].find(([b]) => n >= b)[1];
+  const P = {
+    atom:'<circle cx="12" cy="12" r="1.6"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/>',
+    sprout:'<path d="M12 21v-9M12 13c0-4 3-7 8-7 0 4-3 7-8 7zM12 16c0-3-2.5-5-7-5 0 3 2.5 5 7 5z"/>',
+    search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>', moon:'<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+    login:'<path d="M14 4h5v16h-5M4 12h11M11 8l4 4-4 4"/>', logout:'<path d="M10 4H5v16h5M9 12h11M16 8l4 4-4 4"/>',
+    panel:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>', home:'<circle cx="12" cy="12" r="9"/><path d="m15 9-2 4-4 2 2-4z"/>',
+    grid:'<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/>', cap:'<path d="m2 9 10-5 10 5-10 5zM6 11v5c3 3 9 3 12 0v-5"/>',
+    screen:'<path d="M3 4h18M5 4v11h14V4M12 15v5M9 20h6"/>', book:'<path d="M12 6C9 4 5 4 3 5v14c2-1 6-1 9 1 3-2 7-2 9-1V5c-2-1-6-1-9 1zm0 0v14"/>',
+    flask:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7 15h10"/>', play:'<path d="m8 5 11 7-11 7z"/>',
+    check:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>', pen:'<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>',
+    chart:'<path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/>', right:'<path d="m9 6 6 6-6 6"/>', clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', out:'<path d="M8 16 17 7M9 7h8v8"/>'
+  };
+  const icon = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+  const wordmark = '<span class="wm">ruang <span>bertumbuh</span></span>';
+  const slug = '#/kursus/struktur-atom';
   let me = null;
 
-  function rekap(nim, d, meetings, course, berkuis) {
+  function rekap(nim, d, meetings, course, berkuis, bertugas) {
     const aktif = meetings.filter(m => m.published);
     const kuis = aktif.filter(m => berkuis.includes(m.nomor)).map(m => Math.max(0, ...d.attempts.filter(a => a.nim === nim && a.nomor === m.nomor).map(a => +a.skor)));
-    const tugas = aktif.filter(m => m.tugas).map(m => +(d.submissions.find(s => s.nim === nim && s.nomor === m.nomor)?.nilai ?? 0));
+    const tugas = aktif.filter(m => bertugas.includes(m.nomor)).map(m => +(d.submissions.find(s => s.nim === nim && s.nomor === m.nomor)?.nilai ?? 0));
     const s = d.scores.find(x => x.nim === nim) || {};
     const t = avg([avg(kuis), avg(tugas)]);
     const akhir = (t*course.bobot_tugas + (s.uts||0)*course.bobot_uts + (s.uas||0)*course.bobot_uas + (s.kehadiran||0)*course.bobot_hadir)/100;
-    return { kuis: avg(kuis), tugas: avg(tugas), gabungan: t, ...{ uts: s.uts, uas: s.uas, kehadiran: s.kehadiran }, akhir, huruf: huruf(akhir),
+    return { kuis: avg(kuis), tugas: avg(tugas), gabungan: t, uts: s.uts, uas: s.uas, kehadiran: s.kehadiran, akhir, huruf: huruf(akhir),
              lengkap: s.uts != null && s.uas != null && s.kehadiran != null };
   }
 
-  function nav() {
-    top.innerHTML = `<a href="#/"><b>🌱 Ruang Bertumbuh</b></a>` + (me ? `<nav><a href="#/">Materi</a>
-      ${me.role === 'dosen' ? '<a href="#/dosen">Rekap Dosen</a>' : '<a href="#/nilai">Nilai Saya</a>'}
-      <span class="mute">${esc(me.nama)}</span><button class="ghost" id="logout">Keluar</button></nav>` : '');
-    const b = document.getElementById('logout');
-    if (b) b.onclick = async () => { await API.logout(); me = null; location.hash = '#/'; route(); };
+  // progres = pertemuan yang kuisnya sudah dikerjakan, dari pertemuan selain ujian
+  async function progres(ms) {
+    if (!me) return { done: new Set(), pct: 0 };
+    const done = new Set((await API.myData(me.nim)).attempts.map(a => a.nomor));
+    return { done, pct: Math.round(100*done.size/(ms.filter(m => m.tingkat !== 'Ujian').length || 1)) };
   }
+  const bar = pct => `<div class="bar"><span><span style="width:${pct}%"></span></span>${pct}%</div>`;
 
-  function loginPage(aktivasi) {
-    app.innerHTML = `<form class="card login"><h2>${aktivasi ? 'Aktivasi akun' : 'Masuk'}</h2>
-      <p class="mute">Hanya untuk mahasiswa yang terdaftar di mata kuliah ini.</p>
-      <input name="nim" placeholder="NIM" required autocomplete="username">
-      ${aktivasi ? '<input name="kode" placeholder="Kode aktivasi dari dosen" required>' : ''}
-      <input name="pw" type="password" placeholder="Kata sandi${aktivasi ? ' baru (min. 8 karakter)' : ''}" minlength="8" required autocomplete="${aktivasi ? 'new' : 'current'}-password">
-      <button>${aktivasi ? 'Aktifkan' : 'Masuk'}</button><p class="err" id="e"></p>
-      <p><a href="${aktivasi ? '#/' : '#/aktivasi'}">${aktivasi ? 'Sudah punya akun? Masuk' : 'Baru pertama kali? Aktivasi akun'}</a></p></form>`;
-    app.querySelector('form').onsubmit = async ev => {
-      ev.preventDefault();
-      const f = ev.target.elements, nim = f.nim.value.trim().toUpperCase();
-      try {
-        aktivasi ? await API.activate(nim, f.kode.value.trim(), f.pw.value) : await API.login(nim, f.pw.value);
-        location.hash = '#/'; route();
-      } catch (e) {
-        document.getElementById('e').textContent = aktivasi ? 'Aktivasi gagal. Periksa NIM dan kode, atau akun sudah aktif.' : 'NIM atau kata sandi salah.';
-      }
+  function nav(punyaSide) {
+    top.innerHTML = `${punyaSide ? `<button class="tb" id="panel" aria-label="Buka atau tutup menu">${icon('panel')}</button>` : ''}
+      <a class="logo" href="#/"><i class="mark">${icon('sprout')}</i>${wordmark}</a>
+      <button class="tb" id="s" aria-label="Cari (Ctrl K)">${icon('search')}</button>
+      <button class="tb" id="tema" aria-label="Mode siang/malam">${icon('moon')}</button>
+      ${me ? `<a class="tb" href="#/${me.role === 'dosen' ? 'dosen' : 'nilai'}" title="${esc(me.nama)}">${icon('chart')}<span>${me.role === 'dosen' ? 'Rekap Dosen' : 'Nilai Saya'}</span></a>
+        <button class="tb" id="logout">${icon('logout')}<span>Keluar</span></button>` : `<a class="tb" href="#/masuk">${icon('login')}<span>Masuk</span></a>`}`;
+    const $ = id => document.getElementById(id);
+    if ($('panel')) $('panel').onclick = () => side.classList.toggle(matchMedia('(max-width:860px)').matches ? 'open' : 'shut');
+    $('s').onclick = bukaCari;
+    $('tema').onclick = () => {
+      const h = document.documentElement, gelap = h.dataset.theme ? h.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+      h.dataset.theme = gelap ? 'light' : 'dark';
+      try { localStorage.setItem('tema', h.dataset.theme); } catch (e) {}
     };
+    if ($('logout')) $('logout').onclick = async () => { await API.logout(); me = null; location.hash = '#/'; route(); };
   }
 
-  async function home() {
+  function sidebar(c, ms, aktif) {
+    const h = location.hash;
+    side.hidden = false; side.classList.remove('open');
+    side.innerHTML = `<button class="find">${icon('search')} Cari modul… <kbd>Ctrl K</kbd></button><nav>
+      <a href="#/">${icon('home')} Beranda</a><a href="#/kursus">${icon('grid')} Semua Mata Kuliah</a>
+      <h4>Mata Kuliah</h4><ul><li><a class="${h === slug ? 'on' : ''}" href="${slug}">${esc(c.nama)}<b>${ms.length}</b></a></li></ul>
+      <h4>Pertemuan · ${esc(c.kode)}</h4><ul>${ms.map(m => `<li><a class="${m.nomor === aktif ? 'on' : ''}" href="#/p/${m.nomor}"><span class="mono">${String(m.nomor).padStart(2,'0')}</span>${esc(m.judul)}</a></li>`).join('')}</ul></nav>`;
+    side.querySelector('.find').onclick = bukaCari;
+  }
+
+  async function bukaCari() {
+    const [ms, sem] = await Promise.all([API.meetings(), API.seminars()]);
+    const items = [...ms.map(m => ({ t: `Pertemuan ${m.nomor} · ${m.judul}`, k: m.judul + ' ' + m.ringkasan + ' ' + m.tag.join(' '), h: '#/p/' + m.nomor })),
+                   ...sem.map(s => ({ t: 'Seminar · ' + s.judul, k: s.judul + ' ' + s.acara + ' ' + s.ringkasan, h: '#/seminar' }))];
+    const input = cari.querySelector('input'), ul = cari.querySelector('ul');
+    const show = () => {
+      const q = input.value.toLowerCase();
+      ul.innerHTML = items.filter(x => (x.t + ' ' + x.k).toLowerCase().includes(q)).map(x => `<li><a href="${x.h}">${esc(x.t)}</a></li>`).join('') || '<li class="mute">Tidak ditemukan.</li>';
+    };
+    input.value = ''; input.oninput = show; show();
+    input.onkeydown = e => { if (e.key === 'Enter') ul.querySelector('a')?.click(); if (e.key === 'Escape') { e.preventDefault(); cari.close(); } };
+    ul.onclick = e => { if (e.target.closest('a')) cari.close(); };
+    if (!cari.open) cari.showModal();
+    input.focus();
+  }
+  cari.onclick = e => { if (e.target === cari) cari.close(); };
+  addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && window.API) { e.preventDefault(); bukaCari(); } });
+
+  const orbit = () => {
+    const items = [['atom','Struktur Atom','#1e3a8a',slug], ['flask','Simulasi','#2b50c0',slug], ['play','Animasi','#3f63d8',slug], ['check','Kuis','#1d5b93',slug],
+                   ['pen','Tugas','#1f6f86',slug], ['chart','Rekap Nilai','#4a4fae',me ? '#/nilai' : '#/masuk'], ['screen','Seminar','#122a63','#/seminar'], ['book','Materi','#5566a8','#/materi']];
+    return `<div class="orbit"><div class="core"><i class="mark">${icon('sprout')}</i><b>${wordmark}</b><small>1 kelas aktif</small></div>
+      ${items.map(([i,t,c,h], n) => { const a = (n*45 - 67.5)*Math.PI/180; return `<a class="sat" href="${h}" style="--c:${c};left:${(50+37*Math.cos(a)).toFixed(2)}%;top:${(50+37*Math.sin(a)).toFixed(2)}%"><i>${icon(i)}</i>${t}</a>`; }).join('')}</div>`;
+  };
+
+  async function home(mode) {
+    const [c, ms, sem] = await Promise.all([API.course(), API.meetings(), API.seminars()]);
+    const { pct } = await progres(ms);
+    const seminar = mode === 'seminar';
+    const link = s => /^https?:\/\//i.test(s.tautan) ? s.tautan : '';
+    app.innerHTML = `<div class="wrap">
+      ${mode === 'kursus' ? '' : `<section class="hero"><div><h1>Tempat rasa ingin tahu <em>tumbuh jadi paham.</em></h1>
+        <p>Setiap pertemuan di Ruang Bertumbuh punya materi ringkas, animasi, simulasi yang bisa dicoba sendiri, dan kuis yang langsung dinilai. Cukup dari browser.</p>
+        <div class="row"><a class="btn" href="#/materi">Pilih materi →</a>${me ? `<a class="btn alt" href="${slug}">Lanjut belajar</a>` : `<a class="btn alt" href="#/masuk">${icon('login')} Masuk</a>`}</div></div>${orbit()}</section>`}
+      <section id="materi"><div class="head"><h2>Pilih materi</h2>${mode === 'kursus' ? '' : '<a href="#/kursus">Lihat semua →</a>'}</div>
+      <div class="tabs" role="tablist">
+        <a class="tab ${seminar ? '' : 'on'}" role="tab" aria-selected="${!seminar}" href="#/materi"><i>${icon('cap')}</i><div><b>Materi Perkuliahan</b><small>1 materi</small><span>Mata kuliah semester: 16 pertemuan, kuis, tugas, UTS dan UAS.</span></div></a>
+        <a class="tab ${seminar ? 'on' : ''}" role="tab" aria-selected="${seminar}" href="#/seminar"><i>${icon('screen')}</i><div><b>Materi Seminar</b><small>${sem.length} materi</small><span>Materi dari seminar, pelatihan, dan undangan sebagai pemateri.</span></div></a></div>
+      ${seminar ? (sem.length ? `<div class="cards">${sem.map(s => `<${link(s) ? `a href="${esc(link(s))}" target="_blank" rel="noopener noreferrer"` : 'div'} class="sem">
+          <div class="top"><i>${icon('screen')}</i><div class="chips">${[s.acara, s.audiens, s.durasi].filter(Boolean).map(x => `<span class="chip">${esc(x)}</span>`).join('')}</div></div>
+          <h3>${esc(s.judul)}</h3><p>${esc(s.ringkasan)}</p>${link(s) ? `<span class="open">Buka materi ${icon('out')}</span>` : ''}</${link(s) ? 'a' : 'div'}>`).join('')}</div>`
+        : '<div class="box mute">Belum ada materi seminar.</div>')
+      : `<div class="uni"><i class="mark">${icon('cap')}</i><div><b>${esc(c.universitas)}</b><small>${esc(c.prodi)} · 1 mata kuliah</small></div></div>
+        <div class="cards"><a class="course" href="${slug}"><i>${icon('atom')}</i><div><h3>${esc(c.nama)}</h3>
+          <p class="mono mute"><span class="lbl">Dosen Pengampu</span>${esc(c.dosen)}</p><p class="mute">${esc(c.prodi)}<br><b>${esc(c.universitas)}</b></p>
+          <ul><li>${icon('book')} ${ms.length} Pertemuan</li><li>${icon('flask')} ${ms.filter(m => m.published).length} modul interaktif</li><li>${icon('cap')} ${esc(c.kode)} · ${c.sks} SKS</li></ul>${bar(pct)}</div></a></div>`}
+      </section></div>`;
+    if (mode === 'materi' || mode === 'seminar') document.getElementById('materi').scrollIntoView();
+  }
+
+  const info = m => `<div class="info"><span>Pertemuan ${m.nomor}</span><span class="lv ${esc(m.tingkat)}">${esc(m.tingkat)}</span><span>${icon('clock')} ${m.menit} mnt</span></div>`;
+
+  async function kursus() {
     const [c, ms] = await Promise.all([API.course(), API.meetings()]);
-    app.innerHTML = `<div class="card"><h1>${esc(c.nama)}</h1><p class="mute">${esc(c.kode)} · ${c.sks} SKS · 16 pertemuan</p><p>${esc(c.deskripsi)}</p>
-      <p class="mute">Penilaian: Tugas & kuis ${c.bobot_tugas}% · UTS ${c.bobot_uts}% · UAS ${c.bobot_uas}% · Kehadiran ${c.bobot_hadir}%</p></div>
-      <div class="grid">${ms.map(m => {
-        const buka = m.published || me.role === 'dosen';
-        const inner = `<span class="num">${m.nomor}</span><h3>${esc(m.judul)}</h3><p class="mute">${esc(m.ringkasan)}</p><p class="mute">${m.published ? 'Terbuka' : 'Belum dibuka'}</p>`;
-        return buka ? `<a class="card" style="color:inherit" href="#/p/${m.nomor}">${inner}</a>` : `<div class="card locked">${inner}</div>`;
-      }).join('')}</div>`;
+    const { done, pct } = await progres(ms);
+    nav(true); sidebar(c, ms);
+    app.innerHTML = `<div class="narrow"><div class="crumb"><a href="#/kursus">Mata Kuliah</a>${icon('right')}<span>${esc(c.nama)}</span></div>
+      <h1>${esc(c.nama)}</h1><div class="meta"><span class="mono">${esc(c.kode)}</span><span>${c.sks} SKS</span><span>${ms.length} pertemuan</span><span>${ms.filter(m => m.published).length} modul interaktif</span></div>
+      <p class="mute">${esc(c.prodi)} · ${esc(c.universitas)}</p>
+      <div class="intro"><p>${esc(c.deskripsi)}</p><div class="box"><span class="mono mute">Progres mata kuliah</span>${bar(pct)}</div></div>
+      ${me ? '' : `<div class="notice"><span><b>Materi hanya bisa dibuka setelah masuk.</b> Gunakan NIM yang sudah didaftarkan dosen.</span><a class="btn" href="#/masuk">${icon('login')} Masuk</a></div>`}
+      <details class="box"><summary>Rencana Pembelajaran Semester (OBE)</summary>${c.rps}<p><b>Penilaian:</b> Tugas & kuis ${c.bobot_tugas}% · UTS ${c.bobot_uts}% · UAS ${c.bobot_uas}% · Kehadiran ${c.bobot_hadir}%</p></details>
+      <h2 class="sec">Rencana Pembelajaran Mingguan</h2><div class="list">${ms.map(m => {
+        const buka = m.published || me?.role === 'dosen';
+        return `<${buka ? `a href="#/p/${m.nomor}"` : 'div'} class="row-m ${buka ? '' : 'locked'}"><span class="no ${done.has(m.nomor) ? 'done' : ''}">${String(m.nomor).padStart(2,'0')}</span>
+          <div>${info(m)}<h3>${esc(m.judul)}</h3><p>${esc(m.ringkasan)}${m.published ? '' : ' · <b>Segera</b>'}</p><div class="tags">${m.tag.map(t => `<span>${esc(t)}</span>`).join('')}</div></div>${icon('right')}</${buka ? 'a' : 'div'}>`;
+      }).join('')}</div></div>`;
   }
 
   async function meeting(n) {
-    const ms = await API.meetings(), m = ms.find(x => x.nomor === n);
-    if (!m || (!m.published && me.role !== 'dosen')) { app.innerHTML = '<div class="card">Pertemuan ini belum dibuka.</div>'; return; }
-    const [konten, qs, d] = await Promise.all([API.content(n), API.questions(n), API.myData(me.nim)]);
+    const [c, ms] = await Promise.all([API.course(), API.meetings()]);
+    const m = ms.find(x => x.nomor === n);
+    nav(true); sidebar(c, ms, n);
+    if (!m || (!m.published && me.role !== 'dosen')) { app.innerHTML = '<div class="narrow"><div class="box">Pertemuan ini belum dibuka.</div></div>'; return; }
+    const [isi, qs, d] = await Promise.all([API.content(n), API.questions(n), API.myData(me.nim)]);
     const used = d.attempts.filter(a => a.nomor === n), sub = d.submissions.find(s => s.nomor === n);
-    app.innerHTML = `<p><a href="#/">← Semua pertemuan</a></p><div class="card"><span class="num">${n}</span><h1>${esc(m.judul)}</h1>${konten || '<p class="mute">Materi sedang disiapkan.</p>'}</div>
+    const sims = window.SIMS[m.sim] || [];
+    const jump = [['materi','book','Materi'], sims.length && ['sims','flask','Animasi & Simulasi'], qs.length && ['quiz','check','Kuis'], isi.tugas && ['tugas','pen','Tugas']].filter(Boolean);
+    app.innerHTML = `<div class="narrow"><div class="crumb"><a href="${slug}">${esc(c.nama)}</a>${icon('right')}<span>Pertemuan ${n}</span></div>
+      <h1>${esc(m.judul)}</h1>${info(m)}<div class="jump">${jump.map(([id,i,t]) => `<button type="button" data-go="${id}">${icon(i)} ${t}</button>`).join('')}</div>
+      <div class="card lesson" id="materi">${isi.konten || '<p class="mute">Materi sedang disiapkan.</p>'}</div>
       <div id="sims"></div>
       ${qs.length ? `<form class="card" id="quiz"><h2>Kuis</h2><p class="mute">Maksimal 3 kali; nilai tertinggi yang dipakai. Sudah dipakai: ${used.length}${used.length ? ` · terbaik ${fmt(Math.max(...used.map(a => +a.skor)))}` : ''}</p>
         ${qs.map((q,i) => `<div class="q"><p><b>${i+1}.</b> ${q.teks}</p>${q.opsi.map((o,j) => `<label><input type="radio" name="q${i}" value="${j}" required> ${o}</label>`).join('')}<p class="mute" id="r${i}"></p></div>`).join('')}
         <button ${used.length >= 3 || me.role === 'dosen' ? 'disabled' : ''}>Kirim jawaban</button><p id="skor"></p></form>` : ''}
-      ${m.tugas ? `<form class="card" id="tugas"><h2>Tugas</h2><p>${m.tugas}</p><textarea rows="6" maxlength="5000" required placeholder="Tulis jawaban atau tempel tautan berkas (Google Drive, dsb.)">${esc(sub?.isi)}</textarea>
+      ${isi.tugas ? `<form class="card" id="tugas"><h2>Tugas</h2><p>${isi.tugas}</p><textarea rows="6" maxlength="5000" required placeholder="Tulis jawaban atau tempel tautan berkas (Google Drive, dsb.)">${esc(sub?.isi)}</textarea>
         <p class="mute">${sub?.nilai != null ? `Nilai: ${sub.nilai}` : sub ? 'Sudah dikirim, menunggu dinilai.' : ''}</p>
-        <button ${sub?.nilai != null || me.role === 'dosen' ? 'disabled' : ''}>Simpan tugas</button><p id="tmsg"></p></form>` : ''}`;
-    (window.SIMS[m.sim] || []).forEach(make => { const box = document.createElement('div'); box.className = 'card'; document.getElementById('sims').append(box); make(box); });
+        <button ${sub?.nilai != null || me.role === 'dosen' ? 'disabled' : ''}>Simpan tugas</button><p id="tmsg"></p></form>` : ''}
+      <div class="pager">${n > 1 ? `<a class="btn alt" href="#/p/${n-1}">← Pertemuan ${n-1}</a>` : '<span></span>'}${n < ms.length ? `<a class="btn alt" href="#/p/${n+1}">Pertemuan ${n+1} →</a>` : '<span></span>'}</div></div>`;
+    app.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const t = document.getElementById(b.dataset.go); window.scrollTo({ top: t.getBoundingClientRect().top + scrollY - 70, behavior: 'smooth' }); });
+    sims.forEach(make => { const box = document.createElement('div'); box.className = 'card'; document.getElementById('sims').append(box); make(box); });
     math();
     const quiz = document.getElementById('quiz');
     if (quiz) quiz.onsubmit = async ev => {
@@ -92,13 +181,38 @@
     };
   }
 
+  async function loginPage(aktivasi) {
+    const [c, ms] = await Promise.all([API.course(), API.meetings()]);
+    nav(true); sidebar(c, ms);
+    app.innerHTML = `<div class="login"><h1>${aktivasi ? 'Aktivasi akun' : 'Masuk'}</h1>
+      <p>Masuk untuk membuka materi. Progres belajarmu tersimpan di akun dan bisa dipantau dosen.</p>
+      <form><label>NIM<input name="nim" required autocomplete="username"></label>
+      ${aktivasi ? '<label>Kode aktivasi dari dosen<input name="kode" required></label>' : ''}
+      <label>${aktivasi ? 'Password baru (min. 8 karakter)' : 'Password'}<input name="pw" type="password" minlength="8" required autocomplete="${aktivasi ? 'new' : 'current'}-password"></label>
+      <button>${icon('login')} ${aktivasi ? 'Aktifkan' : 'Masuk'}</button><p class="err" id="e"></p></form>
+      <p class="note">Hanya mahasiswa yang terdaftar di mata kuliah ini. Lupa password? Hubungi dosen pengampu.</p>
+      <p><a href="${aktivasi ? '#/masuk' : '#/aktivasi'}">${aktivasi ? 'Sudah punya akun? Masuk' : 'Baru pertama kali? Aktivasi akun'}</a></p></div>`;
+    app.querySelector('form').onsubmit = async ev => {
+      ev.preventDefault();
+      const f = ev.target.elements, nim = f.nim.value.trim().toUpperCase();
+      try {
+        aktivasi ? await API.activate(nim, f.kode.value.trim(), f.pw.value) : await API.login(nim, f.pw.value);
+        const next = sessionStorage.getItem('next'); sessionStorage.removeItem('next');
+        location.hash = next || slug;
+      } catch (e) {
+        document.getElementById('e').textContent = aktivasi ? 'Aktivasi gagal. Periksa NIM dan kode, atau akun sudah aktif.' : 'NIM atau password salah.';
+      }
+    };
+  }
+
   async function nilai() {
-    const [c, ms, d, bk] = await Promise.all([API.course(), API.meetings(), API.myData(me.nim), API.quizMeetings()]);
-    const r = rekap(me.nim, d, ms, c, bk), show = v => v ?? '—';
-    app.innerHTML = `<div class="card"><h2>Nilai saya</h2><div class="table"><table>
+    const [c, ms, d, bk, tg] = await Promise.all([API.course(), API.meetings(), API.myData(me.nim), API.quizMeetings(), API.taskMeetings()]);
+    const r = rekap(me.nim, d, ms, c, bk, tg), show = v => v ?? '—';
+    nav(true); sidebar(c, ms);
+    app.innerHTML = `<div class="narrow"><h1>Nilai Saya</h1><p class="mute">${esc(me.nama)} · ${esc(me.nim)}</p><div class="card"><div class="table"><table>
       ${[['Rata-rata kuis', fmt(r.kuis)], ['Rata-rata tugas', fmt(r.tugas)], [`Tugas & kuis (${c.bobot_tugas}%)`, fmt(r.gabungan)], [`UTS (${c.bobot_uts}%)`, show(r.uts)],
          [`UAS (${c.bobot_uas}%)`, show(r.uas)], [`Kehadiran (${c.bobot_hadir}%)`, show(r.kehadiran)], [r.lengkap ? 'Nilai akhir' : 'Nilai sementara', `${fmt(r.akhir)}${r.lengkap ? ' · ' + r.huruf : ''}`]]
-        .map(([a,b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</table></div></div>`;
+        .map(([a,b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</table></div></div></div>`;
   }
 
   function csv(name, rows) {
@@ -111,10 +225,10 @@
 
   async function dosen() {
     if (me.role !== 'dosen') { location.hash = '#/'; return; }
-    const [c, ms, ro, d, bk] = await Promise.all([API.course(), API.meetings(), API.roster(), API.allData(), API.quizMeetings()]);
+    const [c, ms, ro, d, bk, tg, sem] = await Promise.all([API.course(), API.meetings(), API.roster(), API.allData(), API.quizMeetings(), API.taskMeetings(), API.seminars()]);
     const mhs = ro.filter(x => x.role === 'mahasiswa');
-    const rows = mhs.map(m => ({ ...m, ...rekap(m.nim, d, ms, c, bk) }));
-    app.innerHTML = `<div class="card"><h2>Rekap nilai (${mhs.length} mahasiswa)</h2><button id="csv">Unduh CSV</button>
+    const rows = mhs.map(m => ({ ...m, ...rekap(m.nim, d, ms, c, bk, tg) }));
+    app.innerHTML = `<div class="wrap"><h1>Rekap Dosen</h1><div class="card"><h2>Rekap nilai (${mhs.length} mahasiswa)</h2><button id="csv">Unduh CSV</button>
       <div class="table"><table><tr><th>NIM</th><th>Nama</th><th>Kuis</th><th>Tugas</th><th>UTS</th><th>UAS</th><th>Hadir</th><th>Akhir</th><th></th></tr>
       ${rows.map(r => `<tr data-nim="${esc(r.nim)}"><td>${esc(r.nim)}</td><td>${esc(r.nama)}</td><td>${fmt(r.kuis)}</td><td>${fmt(r.tugas)}</td>
         ${['uts','uas','kehadiran'].map(k => `<td><input type="number" min="0" max="100" step="0.01" name="${k}" value="${r[k] ?? ''}"></td>`).join('')}
@@ -127,7 +241,11 @@
       <div class="table"><table><tr><th>NIM</th><th>Nama</th><th>Kode aktivasi</th><th></th></tr>
       ${mhs.map(m => `<tr data-nim="${esc(m.nim)}"><td>${esc(m.nim)}</td><td>${esc(m.nama)}</td><td><code>${esc(m.kode_aktivasi)}</code></td>
         <td><button class="ghost" data-act="reset">Reset akun</button> <button class="ghost" data-act="remove">Keluarkan</button></td></tr>`).join('')}</table></div></div>
-    <div class="card"><h2>Buka / tutup pertemuan</h2>${ms.map(m => `<label style="display:block"><input type="checkbox" data-pub="${m.nomor}" ${m.published ? 'checked' : ''}> ${m.nomor}. ${esc(m.judul)}</label>`).join('')}</div>`;
+    <div class="card"><h2>Buka / tutup pertemuan</h2>${ms.map(m => `<label style="display:block"><input type="checkbox" data-pub="${m.nomor}" ${m.published ? 'checked' : ''}> ${m.nomor}. ${esc(m.judul)}</label>`).join('')}</div>
+    <div class="card"><h2>Materi seminar</h2><p class="mute">Tampil untuk umum di tab Materi Seminar. Tautan bisa berupa slide Google Drive, Canva, atau halaman lain.</p>
+      <form id="sem" class="form2"><input name="judul" placeholder="Judul materi" required><input name="acara" placeholder="Nama acara"><input name="audiens" placeholder="Audiens (mis. Mahasiswa)">
+        <input name="durasi" placeholder="Durasi (mis. 60 menit)"><input name="tautan" type="url" pattern="https?://.*" placeholder="Tautan https://…"><input name="ringkasan" placeholder="Ringkasan singkat"><button>Tambah materi seminar</button></form>
+      <div class="table"><table>${sem.map(s => `<tr><td>${esc(s.judul)}</td><td>${esc(s.acara)}</td><td><button class="ghost" data-sem="${s.id}">Hapus</button></td></tr>`).join('')}</table></div></div></div>`;
     const run = async fn => { try { await fn(); await dosen(); } catch (e) { alert(e.message); } };
     document.getElementById('csv').onclick = () => csv('rekap-nilai.csv', [['NIM','Nama','Kuis','Tugas','UTS','UAS','Kehadiran','Nilai Akhir','Huruf','Status'],
       ...rows.map(r => [r.nim, r.nama, fmt(r.kuis), fmt(r.tugas), r.uts, r.uas, r.kehadiran, fmt(r.akhir), r.huruf, r.lengkap ? 'lengkap' : 'sementara'])]);
@@ -140,6 +258,12 @@
       });
       if (list.length) await API.addRoster(list);
     });
+    document.getElementById('sem').onsubmit = ev => {
+      ev.preventDefault();
+      const row = Object.fromEntries([...new FormData(ev.target)].map(([k,v]) => [k, v.trim()]));
+      run(() => API.addSeminar(row));
+    };
+    app.querySelectorAll('[data-sem]').forEach(b => b.onclick = () => { if (confirm('Hapus materi seminar ini?')) run(() => API.removeSeminar(+b.dataset.sem)); });
     app.querySelectorAll('[data-pub]').forEach(x => x.onchange = () => run(() => API.publish(+x.dataset.pub, x.checked)));
     app.querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
       const tr = b.closest('tr'), nim = tr.dataset.nim, val = k => { const v = tr.querySelector(`[name=${k}]`).value; return v === '' ? null : +v; };
@@ -155,15 +279,24 @@
     if (window.renderMathInElement) renderMathInElement(app, { delimiters: [{left:'$$',right:'$$',display:true},{left:'\\(',right:'\\)',display:false}] });
   }
 
+  let lalu = null;
   async function route() {
-    if (!window.API) { app.innerHTML = '<div class="card"><h2>Belum tersambung ke database</h2><p>Isi <code>assets/config.js</code> sesuai petunjuk di README.</p></div>'; return; }
+    if (!window.API) { nav(false); app.innerHTML = '<div class="narrow"><div class="box"><h2>Belum tersambung ke database</h2><p>Isi <code>assets/config.js</code> sesuai petunjuk di README.</p></div></div>'; return; }
     try {
-      me = await API.session(); nav();
-      const h = location.hash;
-      if (!me) return loginPage(h === '#/aktivasi');
-      const p = h.match(/^#\/p\/(\d+)$/);
-      await (p ? meeting(+p[1]) : h === '#/nilai' ? nilai() : h === '#/dosen' ? dosen() : home());
-    } catch (e) { app.innerHTML = `<div class="card err">Terjadi kesalahan: ${esc(e.message)}</div>`; }
+      me = await API.session();
+      const h = location.hash, p = h.match(/^#\/p\/(\d+)$/);
+      if (cari.open) cari.close();
+      side.hidden = true; nav(false);
+      if (h !== lalu) window.scrollTo(0, 0);
+      lalu = h;
+      if (h === '#/masuk' || h === '#/aktivasi') await loginPage(h === '#/aktivasi');
+      else if ((p || h === '#/nilai' || h === '#/dosen') && !me) { sessionStorage.setItem('next', h); location.hash = '#/masuk'; }
+      else if (p) await meeting(+p[1]);
+      else if (h === slug) await kursus();
+      else if (h === '#/nilai') await nilai();
+      else if (h === '#/dosen') { const [c, ms] = await Promise.all([API.course(), API.meetings()]); nav(true); sidebar(c, ms); await dosen(); }
+      else await home({ '#/seminar':'seminar', '#/materi':'materi', '#/kursus':'kursus' }[h]);
+    } catch (e) { app.innerHTML = `<div class="narrow"><div class="box err">Terjadi kesalahan: ${esc(e.message)}</div></div>`; }
   }
   window.addEventListener('hashchange', route);
   route();
