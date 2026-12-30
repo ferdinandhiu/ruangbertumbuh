@@ -1,0 +1,43 @@
+(() => {
+  const C = window.CONFIG;
+  if (!C.SUPABASE_URL) { window.API = null; return; }
+  const sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
+  const ok = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
+  const email = nim => nim.toLowerCase() + '@student.untan.ac.id';
+  const all = async (t, order) => ok(await sb.from(t).select('*').order(order));
+  const data = async () => ({ attempts: await all('attempts', 'id'), submissions: await all('submissions', 'nim'), scores: await all('scores', 'nim') });
+
+  window.API = {
+    async session() {
+      const s = ok(await sb.auth.getSession()).session;
+      if (!s) return null;
+      const p = ok(await sb.from('profiles').select('nim').eq('id', s.user.id).maybeSingle());
+      if (!p) { await sb.auth.signOut(); return null; }
+      return ok(await sb.from('roster').select('nim,nama,role').eq('nim', p.nim).single());
+    },
+    async login(nim, password) { ok(await sb.auth.signInWithPassword({ email: email(nim), password })); },
+    async activate(nim, kode, password) {
+      ok(await sb.auth.signUp({ email: email(nim), password, options: { data: { nim: nim.toUpperCase(), kode: kode.toUpperCase() } } }));
+    },
+    async logout() { await sb.auth.signOut(); },
+    async course() { return ok(await sb.from('course').select('*').single()); },
+    async meetings() { return all('meetings', 'nomor'); },
+    async content(n) { const r = ok(await sb.from('meeting_content').select('konten').eq('nomor', n).maybeSingle()); return r ? r.konten : ''; },
+    async questions(n) { return ok(await sb.from('questions').select('*').eq('nomor', n).order('urutan')); },
+    async submitQuiz(n, answers) { return ok(await sb.rpc('submit_quiz', { p_nomor: n, p_answers: answers })); },
+    async submitAssignment(n, isi) { ok(await sb.rpc('submit_assignment', { p_nomor: n, p_isi: isi })); },
+    async myData(nim) {
+      const d = await data(), mine = r => r.nim === nim;
+      return { attempts: d.attempts.filter(mine), submissions: d.submissions.filter(mine), scores: d.scores.filter(mine) };
+    },
+    allData: data,
+    async quizMeetings() { return [...new Set(ok(await sb.from('questions').select('nomor')).map(r => r.nomor))]; },
+    async roster() { return all('roster', 'nim'); },
+    async addRoster(rows) { ok(await sb.from('roster').upsert(rows, { onConflict: 'nim', ignoreDuplicates: true })); },
+    async removeStudent(nim) { await this.resetAccount(nim); ok(await sb.from('roster').delete().eq('nim', nim).eq('role', 'mahasiswa')); },
+    async resetAccount(nim) { ok(await sb.rpc('reset_account', { p_nim: nim })); },
+    async saveScore(row) { ok(await sb.from('scores').upsert(row)); },
+    async gradeSubmission(nim, nomor, nilai) { ok(await sb.from('submissions').update({ nilai }).eq('nim', nim).eq('nomor', nomor)); },
+    async publish(nomor, published) { ok(await sb.from('meetings').update({ published }).eq('nomor', nomor)); }
+  };
+})();
