@@ -24,6 +24,8 @@
   const peserta = () => !!me && (me.role === 'dosen' || me.matkul);
   const anggota = () => !!me && (me.role === 'dosen' || me.babyshark);
   const KATEGORI = { PKM: 'Pembimbingan PKM', Lomba: 'Pembimbingan Lomba', TA: 'Pembimbingan Tugas Akhir' };
+  const tglIndo = s => s ? new Date(s + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
+  let pilih = new Set(), pesanPeserta = ''; // mahasiswa yang dicentang di Rekap Dosen
 
   function rekap(nim, d, meetings, course, berkuis, bertugas) {
     const aktif = meetings.filter(m => m.published);
@@ -184,14 +186,15 @@
     const quiz = document.getElementById('quiz');
     if (quiz) quiz.onsubmit = async ev => {
       ev.preventDefault();
-      const out = document.getElementById('skor');
+      const out = document.getElementById('skor'), tombol = quiz.querySelector('button');
+      tombol.disabled = true; out.textContent = 'Mengirim…';
       try {
         const r = await API.submitQuiz(n, qs.map((_,i) => +quiz.elements['q'+i].value));
         r.benar.forEach((ok,i) => { const p = document.getElementById('r'+i); p.className = ok ? 'okmsg' : 'err'; p.textContent = (ok ? '✓ Benar. ' : '✗ Belum tepat. ') + (r.pembahasan ? r.pembahasan[i] : ''); });
         out.textContent = `Nilai: ${fmt(r.skor)} (percobaan ${r.percobaan} dari 3)`;
         quiz.querySelector('button').disabled = r.percobaan >= 3 || r.skor === 100;
         math();
-      } catch (e) { out.textContent = e.message; }
+      } catch (e) { out.textContent = e.message; tombol.disabled = false; }
     };
     const tugas = document.getElementById('tugas');
     if (tugas) tugas.onsubmit = async ev => {
@@ -223,14 +226,14 @@
         <p><a class="btn" href="#/simulasi">${icon('flask')} Coba simulasi</a></p></div>`;
       return;
     }
-    app.innerHTML = `<div class="login"><h1>${aktivasi ? 'Aktivasi akun' : 'Masuk'}</h1>
-      <p>Masuk untuk membuka materi. Progres belajarmu tersimpan di akun dan bisa dipantau dosen.</p>
-      <form><label>NIM<input name="nim" required autocomplete="username"></label>
-      ${aktivasi ? '<label>Kode aktivasi dari dosen<input name="kode" required></label>' : ''}
+    app.innerHTML = `<div class="login"><h1>${aktivasi ? 'Aktivasi akun dosen' : 'Masuk'}</h1>
+      <p>${aktivasi ? 'Khusus dosen: isi NIP, kode aktivasi, dan password baru.' : 'Pakai NIM dan password yang ada di kartu login dari dosen.'}</p>
+      <form><label>${aktivasi ? 'NIP' : 'NIM / NIP'}<input name="nim" required autocomplete="username" autocapitalize="characters"></label>
+      ${aktivasi ? '<label>Kode aktivasi<input name="kode" required></label>' : ''}
       <label>${aktivasi ? 'Password baru (min. 8 karakter)' : 'Password'}<input name="pw" type="password" minlength="8" required autocomplete="${aktivasi ? 'new' : 'current'}-password"></label>
       <button>${icon('login')} ${aktivasi ? 'Aktifkan' : 'Masuk'}</button><p class="err" id="e"></p></form>
       <p class="note">Hanya mahasiswa yang sudah didaftarkan dosen. Lupa password? Hubungi dosen pengampu.</p>
-      <p><a href="${aktivasi ? '#/masuk' : '#/aktivasi'}">${aktivasi ? 'Sudah punya akun? Masuk' : 'Baru pertama kali? Aktivasi akun'}</a></p></div>`;
+      <p><a href="${aktivasi ? '#/masuk' : '#/aktivasi'}">${aktivasi ? 'Sudah punya akun? Masuk' : 'Dosen: aktivasi pertama kali'}</a></p></div>`;
     app.querySelector('form').onsubmit = async ev => {
       ev.preventDefault();
       const f = ev.target.elements, nim = f.nim.value.trim().toUpperCase();
@@ -240,7 +243,7 @@
         const u = await API.session();
         location.hash = next || (u?.role === 'dosen' ? '#/dosen' : u?.matkul ? slug : '#/babyshark');
       } catch (e) {
-        document.getElementById('e').textContent = aktivasi ? 'Aktivasi gagal. Periksa NIM dan kode, atau akun sudah aktif.' : 'NIM atau password salah.';
+        document.getElementById('e').textContent = e.message;
       }
     };
   }
@@ -250,7 +253,7 @@
     const [c, ms, d, bk, tg] = await Promise.all([API.course(), API.meetings(), API.myData(me.nim), API.quizMeetings(), API.taskMeetings()]);
     const r = rekap(me.nim, d, ms, c, bk, tg), show = v => v ?? '—';
     nav(true); sidebar(c, ms);
-    app.innerHTML = `<div class="narrow"><h1>Nilai Saya</h1><p class="mute">${esc(me.nama)} · ${esc(me.nim)}</p><div class="card"><div class="table"><table>
+    app.innerHTML = `<div class="narrow"><h1>Nilai Saya</h1><p class="mute">${esc(me.nama)} · ${esc(me.nim)}${me.sampai ? ' · akun berlaku sampai ' + tglIndo(me.sampai) : ''}</p><div class="card"><div class="table"><table>
       ${[['Rata-rata kuis', fmt(r.kuis)], ['Rata-rata tugas', fmt(r.tugas)], [`Tugas & kuis (${c.bobot_tugas}%)`, fmt(r.gabungan)], [`UTS (${c.bobot_uts}%)`, show(r.uts)],
          [`UAS (${c.bobot_uas}%)`, show(r.uas)], [`Kehadiran (${c.bobot_hadir}%)`, show(r.kehadiran)], [r.lengkap ? 'Nilai akhir' : 'Nilai sementara', `${fmt(r.akhir)}${r.lengkap ? ' · ' + r.huruf : ''}`]]
         .map(([a,b]) => `<tr><th>${a}</th><td>${b}</td></tr>`).join('')}</table></div></div></div>`;
@@ -264,10 +267,50 @@
     a.download = name; a.click(); URL.revokeObjectURL(a.href);
   }
 
+  // ubah isi berkas CSV menjadi baris "NIM;Nama"; kolom dicari dari judulnya bila ada
+  function bacaCsv(isi) {
+    const baris = isi.replace(/^\ufeff/, '').split(/\r?\n/).filter(l => l.trim());
+    if (!baris.length) return '';
+    const pisah = (baris[0].match(/[;\t,]/) || [';'])[0];
+    const urai = l => {
+      const o = ['']; let kutip = false;
+      for (let i = 0; i < l.length; i++) {
+        const c = l[i];
+        if (kutip) { if (c !== '"') o[o.length-1] += c; else if (l[i+1] === '"') { o[o.length-1] += c; i++; } else kutip = false; }
+        else if (c === '"') kutip = true; else if (c === pisah) o.push(''); else o[o.length-1] += c;
+      }
+      return o.map(x => x.trim());
+    };
+    let data = baris.map(urai), iNim = 0, iNama = 1;
+    const judul = data[0].map(x => x.toLowerCase()), a = judul.findIndex(x => /^(nim|npm)/.test(x)), b = judul.findIndex(x => x.startsWith('nama'));
+    if (a >= 0 && b >= 0) { iNim = a; iNama = b; data = data.slice(1); }
+    return data.map(r => `${r[iNim] || ''};${r[iNama] || ''}`).join('\n');
+  }
+
+  let cetak = [];
+  async function kartu() {
+    if (me.role !== 'dosen') { location.hash = '#/'; return; }
+    const [c, ro] = await Promise.all([API.course(), API.roster()]);
+    const daftar = ro.filter(x => x.role === 'mahasiswa' && cetak.includes(x.nim));
+    if (!daftar.length) { location.hash = '#/dosen'; return; }
+    const alamat = location.origin + location.pathname + '#/masuk';
+    if (daftar.length === 1) document.title = `Kartu login ${daftar[0].nim} ${daftar[0].nama}`;
+    else document.title = `Kartu login ${c.nama}`;
+    app.innerHTML = `<style>@page{size:A6 landscape;margin:0}</style><div class="cetak">
+      <div class="noprint"><p><button id="print">Cetak / simpan PDF (${daftar.length} halaman)</button> <a class="btn alt" href="#/dosen">Kembali</a></p>
+      <p class="mute">Satu halaman untuk satu mahasiswa. Di jendela cetak, pilih "Simpan sebagai PDF". Untuk dikirim satu per satu, pakai tombol Kartu di baris mahasiswa.</p></div>
+      ${daftar.map(m => `<section class="kartu"><div class="kop">${icon('sprout')}<b>Ruang Bertumbuh</b><span>${esc(c.universitas)}</span></div>
+        <div class="isi"><h2>${esc(m.nama)}</h2><p class="kelas">${[m.matkul && `${c.nama} · ${c.kode}`, m.babyshark && 'BabyShark'].filter(Boolean).map(esc).join(' · ')}</p>
+        <dl><div><dt>NIM</dt><dd>${esc(m.nim)}</dd></div><div><dt>Password</dt><dd>${esc(m.kartu)}</dd></div></dl>
+        <p>Alamat: <b>${esc(alamat)}</b></p><p>Berlaku sampai <b>${tglIndo(m.sampai)}</b></p>
+        <p class="pesan">Simpan kartu ini. Jangan beritahukan password kepada siapa pun.</p></div></section>`).join('')}</div>`;
+    document.getElementById('print').onclick = () => window.print();
+  }
+
   async function dosen() {
     if (me.role !== 'dosen') { location.hash = '#/'; return; }
     const [c, ms, ro, d, bk, tg, sem] = await Promise.all([API.course(), API.meetings(), API.roster(), API.allData(), API.quizMeetings(), API.taskMeetings(), API.seminars()]);
-    const bs = await API.babyshark();
+    const [bs, kini] = await Promise.all([API.babyshark(), API.today()]);
     const semua = ro.filter(x => x.role === 'mahasiswa'), mhs = semua.filter(x => x.matkul);
     const rows = mhs.map(m => ({ ...m, ...rekap(m.nim, d, ms, c, bk, tg) }));
     app.innerHTML = `<div class="wrap"><h1>Rekap Dosen</h1><div class="card"><h2>Rekap nilai (${mhs.length} mahasiswa)</h2><button id="csv">Unduh CSV</button>
@@ -278,11 +321,15 @@
     <div class="card"><h2>Tugas masuk</h2><div class="table"><table><tr><th>NIM</th><th>Pert.</th><th>Jawaban</th><th>Nilai</th><th></th></tr>
       ${d.submissions.map(s => `<tr data-nim="${esc(s.nim)}" data-n="${s.nomor}"><td>${esc(s.nim)}</td><td>${s.nomor}</td><td style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(s.isi)}</td>
         <td><input type="number" min="0" max="100" name="nilai" value="${s.nilai ?? ''}"></td><td><button class="ghost" data-act="grade">Simpan</button></td></tr>`).join('') || '<tr><td colspan="5">Belum ada.</td></tr>'}</table></div></div>
-    <div class="card"><h2>Peserta dan tim BabyShark</h2><p class="mute">Tambah satu mahasiswa per baris: <code>NIM;Nama</code>. Berikan kode aktivasi secara pribadi.</p>
-      <textarea id="baru" rows="4" placeholder="NIM;Nama Mahasiswa"></textarea><p><button id="add">Tambah peserta kuliah</button> <button id="addbs">Tambah anggota BabyShark</button> <button class="ghost" id="kode">Unduh daftar kode</button></p>
-      <div class="table"><table><tr><th>NIM</th><th>Nama</th><th>Kuliah</th><th>BabyShark</th><th>Kode aktivasi</th><th></th></tr>
-      ${semua.map(m => `<tr data-nim="${esc(m.nim)}"><td>${esc(m.nim)}</td><td>${esc(m.nama)}</td><td>${m.matkul ? '✓' : '—'}</td><td><input type="checkbox" data-bs="${esc(m.nim)}" aria-label="Anggota BabyShark" ${m.babyshark ? 'checked' : ''}></td><td><code>${esc(m.kode_aktivasi)}</code></td>
-        <td><button class="ghost" data-act="reset">Reset akun</button> <button class="ghost" data-act="remove">Keluarkan</button></td></tr>`).join('')}</table></div></div>
+    <div class="card"><h2>Peserta dan tim BabyShark</h2><p class="mute">Unggah CSV berisi NIM dan Nama, atau ketik satu mahasiswa per baris: <code>NIM;Nama</code>. Akun baru langsung aktif <b>5 bulan</b> sejak ditambahkan, lengkap dengan password untuk kartu login.</p>
+      <p><input type="file" id="berkas" accept=".csv,.txt,text/csv" aria-label="Berkas CSV"></p>
+      <textarea id="baru" rows="4" placeholder="NIM;Nama Mahasiswa"></textarea><p><button id="add">Aktifkan sebagai peserta kuliah</button> <button id="addbs">Aktifkan sebagai anggota BabyShark</button></p>
+      <p class="okmsg" role="status">${esc(pesanPeserta)}</p>
+      <div class="table"><table class="peserta"><tr><th><input type="checkbox" id="semuapilih" aria-label="Pilih semua"></th><th>NIM</th><th>Nama</th><th>Kuliah</th><th>BabyShark</th><th>Password</th><th>Berlaku sampai</th><th></th></tr>
+      ${semua.map(m => `<tr data-nim="${esc(m.nim)}"><td><input type="checkbox" data-pilih="${esc(m.nim)}" aria-label="Pilih ${esc(m.nama)}" ${pilih.has(m.nim) ? 'checked' : ''}></td><td>${esc(m.nim)}</td><td>${esc(m.nama)}</td><td>${m.matkul ? '✓' : '—'}</td><td><input type="checkbox" data-bs="${esc(m.nim)}" aria-label="Anggota BabyShark" ${m.babyshark ? 'checked' : ''}></td><td><code>${esc(m.kartu)}</code></td>
+        <td>${tglIndo(m.sampai)}${m.sampai < kini ? ' <b class="err">habis</b>' : ''}</td>
+        <td><button class="ghost" data-act="card">Kartu</button> <button class="ghost" data-act="reset">Ganti password</button> <button class="ghost" data-act="remove">Keluarkan</button></td></tr>`).join('')}</table></div>
+      <p class="aksi"><button id="cetak">Cetak kartu yang dipilih</button> <label>Perpanjang yang dipilih sampai <input type="date" id="sampai"></label> <button id="perpanjang">Perpanjang</button> <button class="ghost" id="akun">Unduh daftar akun (CSV)</button></p></div>
     <div class="card"><h2>Buka / tutup pertemuan</h2>${ms.map(m => `<label style="display:block"><input type="checkbox" data-pub="${m.nomor}" ${m.published ? 'checked' : ''}> ${m.nomor}. ${esc(m.judul)}</label>`).join('')}</div>
     <div class="card"><h2>Materi seminar</h2><p class="mute">Tampil untuk umum di tab Materi Seminar. Tautan bisa berupa slide Google Drive, Canva, atau halaman lain.</p>
       <form id="sem" class="form2"><input name="judul" placeholder="Judul materi" required><input name="acara" placeholder="Nama acara"><input name="audiens" placeholder="Audiens (mis. Mahasiswa)">
@@ -295,17 +342,38 @@
     const run = async fn => { try { await fn(); await dosen(); } catch (e) { alert(e.message); } };
     document.getElementById('csv').onclick = () => csv('rekap-nilai.csv', [['NIM','Nama','Kuis','Tugas','UTS','UAS','Kehadiran','Nilai Akhir','Huruf','Status'],
       ...rows.map(r => [r.nim, r.nama, fmt(r.kuis), fmt(r.tugas), r.uts, r.uas, r.kehadiran, fmt(r.akhir), r.huruf, r.lengkap ? 'lengkap' : 'sementara'])]);
-    document.getElementById('kode').onclick = () => csv('kode-aktivasi.csv', [['NIM','Nama','Kode'], ...semua.map(m => [m.nim, m.nama, m.kode_aktivasi])]);
+    pesanPeserta = '';
+    document.getElementById('akun').onclick = () => csv('akun-mahasiswa.csv', [['NIM','Nama','Password','Berlaku sampai'], ...semua.map(m => [m.nim, m.nama, m.kartu, m.sampai])]);
+    document.getElementById('berkas').onchange = async ev => {
+      const f = ev.target.files[0]; if (f) document.getElementById('baru').value = bacaCsv(await f.text());
+    };
     const tambah = grup => () => run(async () => {
       const list = document.getElementById('baru').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
-        const [nim, ...nama] = l.split(/[;\t,]/); const row = { nim: nim.trim().toUpperCase(), nama: nama.join(' ').trim() };
+        const [, nim = '', nama = ''] = l.match(/^([^;\t,]*)[;\t,](.*)$/) || [];
+        const row = { nim: nim.trim().toUpperCase(), nama: nama.trim() };
         if (!/^[A-Z0-9]{5,25}$/.test(row.nim) || !row.nama) throw new Error('Baris tidak valid: ' + l);
         return row;
       });
-      if (list.length) await API.addRoster(list, grup);
+      if (!list.length) throw new Error('Isi daftar mahasiswa dulu.');
+      const r = await API.addRoster(list, grup);
+      pilih = new Set(r.baru);
+      pesanPeserta = `${r.baru.length} akun baru aktif${r.sudahAda ? `, ${r.sudahAda} sudah ada (password dan masa aktif tidak berubah)` : ''}.${r.baru.length ? ' Akun baru sudah dicentang: tekan "Cetak kartu yang dipilih".' : ''}`;
     });
     document.getElementById('add').onclick = tambah('matkul');
     document.getElementById('addbs').onclick = tambah('babyshark');
+    const kotak = [...app.querySelectorAll('[data-pilih]')];
+    const catat = () => { pilih = new Set(kotak.filter(x => x.checked).map(x => x.dataset.pilih)); };
+    kotak.forEach(x => x.onchange = catat);
+    document.getElementById('semuapilih').onchange = ev => { kotak.forEach(x => x.checked = ev.target.checked); catat(); };
+    const bukaKartu = nims => { if (!nims.length) return alert('Centang mahasiswa dulu.'); cetak = nims; location.hash = '#/kartu'; };
+    document.getElementById('cetak').onclick = () => { catat(); bukaKartu([...pilih]); };
+    document.getElementById('perpanjang').onclick = () => {
+      catat();
+      const t = document.getElementById('sampai').value;
+      if (!pilih.size) return alert('Centang mahasiswa dulu.');
+      if (!t) return alert('Pilih tanggalnya dulu.');
+      if (confirm(`Atur masa aktif ${pilih.size} akun sampai ${tglIndo(t)}?`)) run(async () => { await API.extend([...pilih], t); pesanPeserta = `${pilih.size} akun diatur berlaku sampai ${tglIndo(t)}.`; });
+    };
     app.querySelectorAll('[data-bs]').forEach(x => x.onchange = () => run(() => API.setBabyShark(x.dataset.bs, x.checked)));
     document.getElementById('bs').onsubmit = ev => {
       ev.preventDefault();
@@ -325,7 +393,8 @@
       const act = b.dataset.act;
       if (act === 'save') run(() => API.saveScore({ nim, uts: val('uts'), uas: val('uas'), kehadiran: val('kehadiran') }));
       if (act === 'grade') run(() => API.gradeSubmission(nim, +tr.dataset.n, val('nilai')));
-      if (act === 'reset' && confirm(`Reset akun ${nim}? Kata sandinya dihapus dan kode aktivasi diganti.`)) run(() => API.resetAccount(nim));
+      if (act === 'card') bukaKartu([nim]);
+      if (act === 'reset' && confirm(`Ganti password ${nim}? Password di kartu lama tidak berlaku lagi.`)) run(() => API.resetAccount(nim));
       if (act === 'remove' && confirm(`Keluarkan ${nim}? Semua nilainya ikut terhapus.`)) run(() => API.removeStudent(nim));
     });
   }
@@ -335,21 +404,25 @@
   }
 
   let lalu = null;
+  const judulAwal = document.title;
   async function route() {
     if (!window.API) { nav(false); app.innerHTML = '<div class="narrow"><div class="box"><h2>Belum tersambung ke database</h2><p>Isi <code>assets/config.js</code> sesuai petunjuk di README.</p></div></div>'; return; }
     try {
+      if (!app.firstElementChild) app.innerHTML = '<p class="narrow mute">Memuat…</p>';
       me = await API.session();
       const h = location.hash, p = h.match(/^#\/p\/(\d+)$/);
       if (cari.open) cari.close();
+      document.title = judulAwal;
       side.hidden = true; nav(false);
       if (h !== lalu) window.scrollTo(0, 0);
       lalu = h;
       if (h === '#/masuk' || h === '#/aktivasi') await loginPage(h === '#/aktivasi');
-      else if ((p || h === '#/nilai' || h === '#/dosen') && !me) { sessionStorage.setItem('next', h); location.hash = '#/masuk'; }
+      else if ((p || h === '#/nilai' || h === '#/dosen' || h === '#/kartu') && !me) { sessionStorage.setItem('next', h); location.hash = '#/masuk'; }
       else if (p) await meeting(+p[1]);
       else if (h === slug) await kursus();
       else if (h === '#/simulasi') await simulasi();
       else if (h === '#/nilai') await nilai();
+      else if (h === '#/kartu') await kartu();
       else if (h === '#/dosen') { const [c, ms] = await Promise.all([API.course(), API.meetings()]); nav(true); sidebar(c, ms); await dosen(); }
       else await home({ '#/seminar':'seminar', '#/babyshark':'babyshark', '#/materi':'materi', '#/kursus':'kursus' }[h]);
     } catch (e) { app.innerHTML = `<div class="narrow"><div class="box err">Terjadi kesalahan: ${esc(e.message)}</div></div>`; }

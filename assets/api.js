@@ -1,62 +1,81 @@
+// Sambungan ke Google Apps Script (data di Google Sheets milik dosen).
 (() => {
   const C = window.CONFIG;
-  if (!C.SUPABASE_URL) {
-    // Belum ada database: hanya halaman umum dan simulasi yang terbuka.
+  if (!C.API_URL) {
+    // Belum ada server: hanya halaman umum dan simulasi yang terbuka.
     const P = window.PUBLIK;
     window.API = P ? { terbatas: true, async session() { return null; }, async logout() {},
       async course() { return P.course; }, async meetings() { return P.meetings; }, async seminars() { return P.seminar; } } : null;
     return;
   }
-  const sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
-  const ok = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
-  const email = nim => nim.toLowerCase() + '@student.untan.ac.id';
-  const all = async (t, order) => ok(await sb.from(t).select('*').order(order));
-  const data = async () => ({ attempts: await all('attempts', 'id'), submissions: await all('submissions', 'nim'), scores: await all('scores', 'nim') });
+  const sesi = {
+    get() { try { return localStorage.getItem('sesi'); } catch (e) { return null; } },
+    set(v) { try { v ? localStorage.setItem('sesi', v) : localStorage.removeItem('sesi'); } catch (e) {} }
+  };
+  const cache = new Map();
+  let sibuk = 0;
+  async function kirim(aksi, data) {
+    document.body.classList.toggle('sibuk', ++sibuk > 0);
+    try {
+      let r;
+      // body teks biasa: tanpa preflight CORS, yang tidak dilayani Apps Script
+      try { r = await (await fetch(C.API_URL, { method: 'POST', body: JSON.stringify({ aksi, data, token: sesi.get() }) })).json(); }
+      catch (e) { throw new Error('Tidak bisa menghubungi server. Periksa koneksi, lalu coba lagi.'); }
+      if (!r.ok) {
+        if (r.kode === 'SESI') { sesi.set(null); cache.clear(); }
+        const e = new Error(r.pesan); e.kode = r.kode; throw e;
+      }
+      return r.data;
+    } finally { document.body.classList.toggle('sibuk', --sibuk > 0); }
+  }
+  // bacaan disimpan 1 menit supaya pindah halaman tidak terus memanggil server
+  function baca(aksi, data) {
+    const k = aksi + JSON.stringify(data || {}), c = cache.get(k);
+    if (c && Date.now() - c.t < 60000) return c.p;
+    const p = kirim(aksi, data);
+    cache.set(k, { t: Date.now(), p });
+    p.catch(() => cache.delete(k));
+    return p;
+  }
+  async function ubah(aksi, data) { try { return await kirim(aksi, data); } finally { cache.clear(); } }
+  const masuk = async (aksi, data) => { const r = await ubah(aksi, data); sesi.set(r.token); };
+  const publik = () => baca('publik');
+  const isi = n => baca('pertemuan', { nomor: n });
+  const semua = () => baca('semua');
 
   window.API = {
     async session() {
-      const s = ok(await sb.auth.getSession()).session;
-      if (!s) return null;
-      const p = ok(await sb.from('profiles').select('nim').eq('id', s.user.id).maybeSingle());
-      if (!p) { await sb.auth.signOut(); return null; }
-      return ok(await sb.from('roster').select('nim,nama,role,matkul,babyshark').eq('nim', p.nim).single());
+      if (!sesi.get()) return null;
+      try { return await baca('saya'); } catch (e) { if (e.kode === 'SESI') return null; throw e; }
     },
-    async login(nim, password) { ok(await sb.auth.signInWithPassword({ email: email(nim), password })); },
-    async activate(nim, kode, password) {
-      ok(await sb.auth.signUp({ email: email(nim), password, options: { data: { nim: nim.toUpperCase(), kode: kode.toUpperCase() } } }));
-    },
-    async logout() { await sb.auth.signOut(); },
-    async course() { return ok(await sb.from('course').select('*').single()); },
-    async meetings() { return all('meetings', 'nomor'); },
-    async content(n) { return ok(await sb.from('meeting_content').select('konten,tugas').eq('nomor', n).maybeSingle()) || { konten: '', tugas: null }; },
-    async questions(n) { return ok(await sb.from('questions').select('*').eq('nomor', n).order('urutan')); },
-    async submitQuiz(n, answers) { return ok(await sb.rpc('submit_quiz', { p_nomor: n, p_answers: answers })); },
-    async submitAssignment(n, isi) { ok(await sb.rpc('submit_assignment', { p_nomor: n, p_isi: isi })); },
-    async myData(nim) {
-      const d = await data(), mine = r => r.nim === nim;
-      return { attempts: d.attempts.filter(mine), submissions: d.submissions.filter(mine), scores: d.scores.filter(mine) };
-    },
-    allData: data,
-    async taskMeetings() { return ok(await sb.from('meeting_content').select('nomor').not('tugas', 'is', null)).map(r => r.nomor); },
-    async seminars() { return all('seminar', 'id'); },
-    async addSeminar(row) { ok(await sb.from('seminar').insert(row)); },
-    async removeSeminar(id) { ok(await sb.from('seminar').delete().eq('id', id)); },
-    async quizMeetings() { return [...new Set(ok(await sb.from('questions').select('nomor')).map(r => r.nomor))]; },
-    async roster() { return all('roster', 'nim'); },
-    // grup: 'matkul' atau 'babyshark'. NIM yang sudah ada hanya ditambah keanggotaannya.
-    async addRoster(rows, grup = 'matkul') {
-      const baru = rows.map(r => ({ ...r, matkul: grup === 'matkul', babyshark: grup === 'babyshark' }));
-      ok(await sb.from('roster').upsert(baru, { onConflict: 'nim', ignoreDuplicates: true }));
-      ok(await sb.from('roster').update({ [grup]: true }).in('nim', rows.map(r => r.nim)));
-    },
-    async setBabyShark(nim, on) { ok(await sb.from('roster').update({ babyshark: on }).eq('nim', nim)); },
-    async babyshark() { return all('babyshark', 'id'); },
-    async addBabyShark(row) { ok(await sb.from('babyshark').insert(row)); },
-    async removeBabyShark(id) { ok(await sb.from('babyshark').delete().eq('id', id)); },
-    async removeStudent(nim) { await this.resetAccount(nim); ok(await sb.from('roster').delete().eq('nim', nim).eq('role', 'mahasiswa')); },
-    async resetAccount(nim) { ok(await sb.rpc('reset_account', { p_nim: nim })); },
-    async saveScore(row) { ok(await sb.from('scores').upsert(row)); },
-    async gradeSubmission(nim, nomor, nilai) { ok(await sb.from('submissions').update({ nilai }).eq('nim', nim).eq('nomor', nomor)); },
-    async publish(nomor, published) { ok(await sb.from('meetings').update({ published }).eq('nomor', nomor)); }
+    login: (nim, sandi) => masuk('masuk', { nim, sandi }),
+    activate: (nim, kode, sandi) => masuk('aktivasi', { nim, kode, sandi }),
+    async logout() { sesi.set(null); cache.clear(); },
+    async course() { return (await publik()).course; },
+    async meetings() { return (await publik()).meetings; },
+    async seminars() { return (await publik()).seminar; },
+    async quizMeetings() { return (await publik()).kuis; },
+    async taskMeetings() { return (await publik()).tugas; },
+    async content(n) { const r = await isi(n); return { konten: r.konten, tugas: r.tugas }; },
+    async questions(n) { return (await isi(n)).soal; },
+    submitQuiz: (n, jawaban) => ubah('kuis', { nomor: n, jawaban }),
+    submitAssignment: (n, teks) => ubah('tugas', { nomor: n, isi: teks }),
+    myData: () => baca('data'),
+    allData: semua,
+    async roster() { return (await semua()).roster; },
+    addRoster: (rows, grup = 'matkul') => ubah('tambahPeserta', { rows, grup }),
+    setBabyShark: (nim, on) => ubah('setBabyShark', { nim, on }),
+    extend: (nims, sampai) => ubah('perpanjang', { nims, sampai }),
+    today: async () => (await semua()).hari_ini,
+    removeStudent: nim => ubah('keluarkan', { nim }),
+    resetAccount: nim => ubah('reset', { nim }),
+    saveScore: row => ubah('simpanNilai', row),
+    gradeSubmission: (nim, nomor, nilai) => ubah('nilaiTugas', { nim, nomor, nilai }),
+    publish: (nomor, published) => ubah('buka', { nomor, published }),
+    addSeminar: row => ubah('tambahSeminar', row),
+    removeSeminar: id => ubah('hapusSeminar', { id }),
+    babyshark: () => baca('babyshark'),
+    addBabyShark: row => ubah('tambahBabyShark', row),
+    removeBabyShark: id => ubah('hapusBabyShark', { id })
   };
 })();

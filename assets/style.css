@@ -85,3 +85,14 @@ dialog{width:min(560px,92vw);border:1px solid var(--line);border-radius:12px;bac
 @media(min-width:861px){#side.shut{display:none}}
 #materi{scroll-margin-top:64px}
 .form2 select{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--input);color:var(--fg)}h3.sec{margin-top:28px}
+body.sibuk{cursor:progress}body.sibuk button{opacity:.6;pointer-events:none}body.sibuk::before{content:'';position:fixed;left:0;top:0;height:3px;width:40%;background:var(--brand);z-index:50;animation:muat 1.1s ease-in-out infinite}@keyframes muat{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+.aksi{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.aksi input{width:auto}
+.cetak{max-width:600px;margin:0 auto;padding:24px 14px}
+.kartu{width:148mm;max-width:100%;height:104mm;overflow:hidden;margin:0 auto 18px;background:#fff;color:#2a3457;border:1px solid #c6cee4;border-radius:10px;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.kartu .kop{display:flex;align-items:center;gap:8px;background:#172554;color:#fff;padding:4mm 7mm;font-size:.85rem}.kartu .kop b{font-size:1.05rem;margin-right:auto}
+.kartu .isi{padding:5mm 7mm}.kartu h2{color:#070f30;margin:0;font-size:1.35rem}.kartu p{margin:1.5mm 0;font-size:.85rem;overflow-wrap:anywhere}.kartu .kelas{color:#525d80}
+.kartu dl{display:flex;flex-wrap:wrap;gap:3mm 12mm;margin:4mm 0}.kartu dt{font-size:.75rem;color:#525d80}.kartu dd{margin:0;color:#070f30;font:700 1.35rem 'JetBrains Mono',ui-monospace,monospace}
+.kartu .pesan{color:#525d80;font-size:.75rem;margin-top:4mm}
+@media(max-width:600px){.kartu{height:auto}}
+@media print{header,#side,footer,dialog,.noprint{display:none!important}body{background:#fff}#shell{display:block;min-height:0}#app{margin:0;padding:0}.cetak{max-width:none;padding:0;margin:0}.kartu{width:148mm;max-width:none;height:104mm;margin:0;border:0;border-radius:0;break-after:page}.kartu:last-child{break-after:auto}}
+.peserta td{vertical-align:middle;font-size:.9rem}.peserta td:nth-child(2),.peserta td:nth-child(7),.peserta td:last-child{white-space:nowrap}.peserta .ghost{padding:5px 9px;font-size:.8rem}

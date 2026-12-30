@@ -1,3 +1,3 @@
-// Diisi dari Supabase > Project Settings > API. Keduanya memang boleh publik.
-// JANGAN PERNAH menaruh kunci "service_role" / "secret" di sini.
-window.CONFIG = { SUPABASE_URL: '', SUPABASE_ANON_KEY: '' };
+// Alamat Web app Google Apps Script Anda (berakhiran /exec). Alamat ini memang boleh publik.
+// Selama kosong, situs hanya menampilkan info mata kuliah dan simulasi.
+window.CONFIG = { API_URL: '' };
