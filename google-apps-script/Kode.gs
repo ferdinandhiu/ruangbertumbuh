@@ -5,14 +5,14 @@
 
 const KOLOM = {
   // kode = password di kartu login (mahasiswa) atau kode aktivasi (dosen); sampai = masa aktif
-  Peserta: ['nim','nama','role','matkul','babyshark','kode','salt','sandi','sampai'],
+  Peserta: ['nim','nama','role','matkul','babyshark','kode','salt','sandi','sampai','kk'],
   Matkul: ['kunci','nilai'],
   Pertemuan: ['nomor','judul','ringkasan','tag','tingkat','menit','published','sim'],
-  Materi: ['nomor','konten','tugas'],
+  Materi: ['nomor','konten','tugas','slide'],
   Soal: ['nomor','urutan','teks','opsi','benar','pembahasan'],
   Percobaan: ['nim','nomor','skor','waktu'],
   Tugas: ['nim','nomor','isi','nilai','waktu'],
-  Nilai: ['nim','uts','uas','kehadiran'],
+  Nilai: ['nim','uts','uas','kehadiran','mk'],
   Seminar: ['id','judul','ringkasan','acara','audiens','durasi','tautan'],
   BabyShark: ['id','kategori','judul','ringkasan','tautan']
 };
@@ -68,7 +68,7 @@ function sandiKartu() {
   return [0,1,2,3,4,5,6,7].map(i => huruf[parseInt(h.substr(i * 2, 2), 16) % huruf.length]).join('');
 }
 function pasangSandi(p, sandi) { p.salt = acak().slice(0, 32); p.sandi = sandiAcak(sandi, p.salt); }
-function profil(p) { return { nim: bersihNim(p.nim), nama: p.nama, role: p.role === 'dosen' ? 'dosen' : 'mahasiswa', matkul: ya(p.matkul), babyshark: ya(p.babyshark), sampai: p.role === 'dosen' ? '' : tanggal(p.sampai) }; }
+function profil(p) { return { nim: bersihNim(p.nim), nama: p.nama, role: p.role === 'dosen' ? 'dosen' : 'mahasiswa', matkul: ya(p.matkul), kk: p.role === 'dosen' || ya(p.kk), babyshark: ya(p.babyshark), sampai: p.role === 'dosen' ? '' : tanggal(p.sampai) }; }
 function buatToken(p) {
   const isi = [bersihNim(p.nim), Date.now() + 7 * 864e5, String(p.salt).slice(0, 8)].join('|');
   return isi + '|' + tanda(isi);
@@ -103,12 +103,14 @@ function pertemuan() {
 }
 const tanpaBaris = o => { const x = Object.assign({}, o); delete x._baris; return x; };
 function soal(n) { return baca('Soal').filter(q => +q.nomor === n).sort((a, b) => a.urutan - b.urutan); }
+// pertemuan 1-16 milik Struktur Atom, 101-116 milik Kimia Kuantum
+const ikut = (u, n) => n > 100 ? u.kk : u.matkul;
 function bolehKuliah(u, n) {
   if (u.role === 'dosen') return;
-  if (!u.matkul) throw salah('Akunmu belum terdaftar di mata kuliah ini.');
+  if (!ikut(u, n)) throw salah('Akunmu belum terdaftar di mata kuliah ini.');
   if (!pertemuan().some(m => m.nomor === n && m.published)) throw salah('Pertemuan ini belum dibuka.');
 }
-function pelajar(u, n) { bolehKuliah(u, n); if (!u.matkul || !pertemuan().some(m => m.nomor === n && m.published)) throw salah('Tidak diizinkan.'); }
+function pelajar(u, n) { bolehKuliah(u, n); if (!ikut(u, n) || !pertemuan().some(m => m.nomor === n && m.published)) throw salah('Tidak diizinkan.'); }
 const angka = v => v === '' || v === null || v === undefined ? null : Number(v);
 function skor100(v) { const x = angka(v); if (x !== null && !(x >= 0 && x <= 100)) throw salah('Nilai harus antara 0 dan 100.'); return x; }
 const teks = (v, maks) => String(v === null || v === undefined ? '' : v).trim().slice(0, maks);
@@ -118,14 +120,21 @@ function data(nim) {
   return {
     attempts: baca('Percobaan').filter(saya).map(a => ({ nim: bersihNim(a.nim), nomor: +a.nomor, skor: +a.skor })),
     submissions: baca('Tugas').filter(saya).map(s => ({ nim: bersihNim(s.nim), nomor: +s.nomor, isi: String(s.isi), nilai: angka(s.nilai) })),
-    scores: baca('Nilai').filter(saya).map(s => ({ nim: bersihNim(s.nim), uts: angka(s.uts), uas: angka(s.uas), kehadiran: angka(s.kehadiran) }))
+    scores: baca('Nilai').filter(saya).map(s => ({ nim: bersihNim(s.nim), uts: angka(s.uts), uas: angka(s.uas), kehadiran: angka(s.kehadiran), mk: String(s.mk || 'sa') }))
   };
 }
 
 // ---------- aksi yang boleh dipanggil dari web ----------
 const UMUM = {
-  publik: () => ({ course: matkul(), meetings: pertemuan(), seminar: baca('Seminar').map(tanpaBaris),
-    kuis: [...new Set(baca('Soal').map(q => +q.nomor))], tugas: baca('Materi').filter(m => String(m.tugas) !== '').map(m => +m.nomor) }),
+  publik: () => {
+    const sa = matkul();
+    let kk = null;
+    try { kk = JSON.parse(sa.kk); } catch (e) {}
+    delete sa.kk;
+    return { course: sa, courses: [Object.assign({ id: 'sa' }, sa)].concat(kk ? [Object.assign({ id: 'kk' }, kk)] : []),
+      meetings: pertemuan(), seminar: baca('Seminar').map(tanpaBaris),
+      kuis: [...new Set(baca('Soal').map(q => +q.nomor))], tugas: baca('Materi').filter(m => String(m.tugas) !== '').map(m => +m.nomor) };
+  },
   aktivasi: d => {
     const nim = bersihNim(d.nim), sandi = String(d.sandi || '');
     if (sandi.length < 8 || sandi.length > 100) throw salah('Password minimal 8 karakter.');
@@ -153,7 +162,10 @@ const PESERTA = {
   pertemuan: (d, u) => {
     const n = +d.nomor; bolehKuliah(u, n);
     const m = baca('Materi').find(x => +x.nomor === n);
-    return { konten: m ? String(m.konten) : '', tugas: m && String(m.tugas) !== '' ? String(m.tugas) : null,
+    // catatan dosen pada slide tidak dikirim ke mahasiswa
+    let slide = m ? String(m.slide || '') : '';
+    if (u.role !== 'dosen') slide = slide.replace(/ data-catatan="[^"]*"/g, '');
+    return { slide: slide, konten: m ? String(m.konten) : '', tugas: m && String(m.tugas) !== '' ? String(m.tugas) : null,
       soal: soal(n).map(q => ({ nomor: n, urutan: +q.urutan, teks: String(q.teks), opsi: JSON.parse(q.opsi) })) };
   },
   data: (d, u) => data(u.nim),
@@ -185,7 +197,7 @@ const DOSEN = {
   semua: () => Object.assign(data(null), {
     roster: baca('Peserta').map(p => Object.assign(profil(p), { kartu: String(p.kode) })).sort((a, b) => a.nim.localeCompare(b.nim)), hari_ini: hariIni() }),
   tambahPeserta: d => {
-    const grup = d.grup === 'babyshark' ? 'babyshark' : 'matkul';
+    const grup = ['kk','babyshark'].indexOf(d.grup) >= 0 ? d.grup : 'matkul';
     const rows = (d.rows || []).map(r => ({ nim: bersihNim(r.nim), nama: teks(r.nama, 100) }));
     const buruk = rows.find(r => !/^[A-Z0-9]{5,25}$/.test(r.nim) || !r.nama);
     if (buruk) throw salah('Baris tidak valid: ' + buruk.nim);
@@ -194,7 +206,7 @@ const DOSEN = {
     rows.forEach(({ nim, nama }) => {
       let p = ada.find(x => bersihNim(x.nim) === nim);
       if (p) { p[grup] = true; if (p._baris) ubah('Peserta', p); return; }
-      p = { nim, nama, role: 'mahasiswa', matkul: grup === 'matkul', babyshark: grup === 'babyshark', kode: sandiKartu(), sampai };
+      p = { nim, nama, role: 'mahasiswa', matkul: grup === 'matkul', kk: grup === 'kk', babyshark: grup === 'babyshark', kode: sandiKartu(), sampai };
       pasangSandi(p, p.kode);
       ada.push(p); baru.push(p);
     });
@@ -223,9 +235,9 @@ const DOSEN = {
     p.kode = sandiKartu(); pasangSandi(p, p.kode); ubah('Peserta', p);
   },
   simpanNilai: d => {
-    const row = { nim: bersihNim(d.nim), uts: skor100(d.uts), uas: skor100(d.uas), kehadiran: skor100(d.kehadiran) };
+    const row = { nim: bersihNim(d.nim), uts: skor100(d.uts), uas: skor100(d.uas), kehadiran: skor100(d.kehadiran), mk: d.mk === 'kk' ? 'kk' : '' };
     if (!orang(row.nim)) throw salah('NIM tidak ditemukan.');
-    const lama = baca('Nilai').find(s => bersihNim(s.nim) === row.nim);
+    const lama = baca('Nilai').find(s => bersihNim(s.nim) === row.nim && String(s.mk || '') === row.mk);
     if (lama) ubah('Nilai', Object.assign(row, { _baris: lama._baris })); else tambah('Nilai', row);
   },
   nilaiTugas: d => {
@@ -298,7 +310,7 @@ function isiAwal(isi) {
   isiLembar('Materi', Object.keys(isi.content).map(n => ({ nomor: +n, konten: isi.content[n].konten, tugas: isi.content[n].tugas || '' })));
   isiLembar('Soal', [].concat(...Object.keys(isi.questions).map(n => isi.questions[n].map((q, i) =>
     ({ nomor: +n, urutan: q.urutan, teks: q.teks, opsi: JSON.stringify(q.opsi), benar: isi.keys[n][i][0], pembahasan: isi.keys[n][i][1] })))));
-  isiLembar('Peserta', [{ nim: isi.dosen.nim, nama: isi.dosen.nama, role: 'dosen', matkul: true, babyshark: false, kode: kodeBaru() }]);
+  isiLembar('Peserta', [{ nim: isi.dosen.nim, nama: isi.dosen.nama, role: 'dosen', matkul: true, kk: true, babyshark: false, kode: kodeBaru() }]);
 }
 function kodeDosen() {
   const d = baca('Peserta').find(p => p.role === 'dosen');
