@@ -1,6 +1,12 @@
 (() => {
   const C = window.CONFIG;
-  if (!C.SUPABASE_URL) { window.API = null; return; }
+  if (!C.SUPABASE_URL) {
+    // Belum ada database: hanya halaman umum dan simulasi yang terbuka.
+    const P = window.PUBLIK;
+    window.API = P ? { terbatas: true, async session() { return null; }, async logout() {},
+      async course() { return P.course; }, async meetings() { return P.meetings; }, async seminars() { return P.seminar; } } : null;
+    return;
+  }
   const sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY);
   const ok = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
   const email = nim => nim.toLowerCase() + '@student.untan.ac.id';

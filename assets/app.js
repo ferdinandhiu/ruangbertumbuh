@@ -64,6 +64,8 @@
     side.hidden = false; side.classList.remove('open');
     side.innerHTML = `<button class="find">${icon('search')} Cari modul… <kbd>Ctrl K</kbd></button><nav>
       <a href="#/">${icon('home')} Beranda</a><a href="#/kursus">${icon('grid')} Semua Mata Kuliah</a>
+      <a class="${h === '#/simulasi' ? 'on' : ''}" href="#/simulasi">${icon('flask')} Simulasi & Animasi</a>
+      ${me?.role === 'dosen' ? `<a class="${h === '#/dosen' ? 'on' : ''}" href="#/dosen">${icon('chart')} Rekap Dosen</a>` : ''}
       <h4>Mata Kuliah</h4><ul><li><a class="${h === slug ? 'on' : ''}" href="${slug}">${esc(c.nama)}<b>${ms.length}</b></a></li></ul>
       <h4>Pertemuan · ${esc(c.kode)}</h4><ul>${ms.map(m => `<li><a class="${m.nomor === aktif ? 'on' : ''}" href="#/p/${m.nomor}"><span class="mono">${String(m.nomor).padStart(2,'0')}</span>${esc(m.judul)}</a></li>`).join('')}</ul></nav>`;
     side.querySelector('.find').onclick = bukaCari;
@@ -88,7 +90,7 @@
   addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && window.API) { e.preventDefault(); bukaCari(); } });
 
   const orbit = () => {
-    const items = [['atom','Struktur Atom','#1e3a8a',slug], ['flask','Simulasi','#2b50c0',slug], ['play','Animasi','#3f63d8',slug], ['check','Kuis','#1d5b93',slug],
+    const items = [['atom','Struktur Atom','#1e3a8a',slug], ['flask','Simulasi','#2b50c0','#/simulasi'], ['play','Animasi','#3f63d8','#/simulasi'], ['check','Kuis','#1d5b93',slug],
                    ['pen','Tugas','#1f6f86',slug], ['chart','Rekap Nilai','#4a4fae',me ? '#/nilai' : '#/masuk'], ['screen','Seminar','#122a63','#/seminar'], ['book','Materi','#5566a8','#/materi']];
     return `<div class="orbit"><div class="core"><i class="mark">${icon('sprout')}</i><b>${wordmark}</b><small>1 kelas aktif</small></div>
       ${items.map(([i,t,c,h], n) => { const a = (n*45 - 67.5)*Math.PI/180; return `<a class="sat" href="${h}" style="--c:${c};left:${(50+37*Math.cos(a)).toFixed(2)}%;top:${(50+37*Math.sin(a)).toFixed(2)}%"><i>${icon(i)}</i>${t}</a>`; }).join('')}</div>`;
@@ -102,7 +104,7 @@
     app.innerHTML = `<div class="wrap">
       ${mode === 'kursus' ? '' : `<section class="hero"><div><h1>Tempat rasa ingin tahu <em>tumbuh jadi paham.</em></h1>
         <p>Setiap pertemuan di Ruang Bertumbuh punya materi ringkas, animasi, simulasi yang bisa dicoba sendiri, dan kuis yang langsung dinilai. Cukup dari browser.</p>
-        <div class="row"><a class="btn" href="#/materi">Pilih materi →</a>${me ? `<a class="btn alt" href="${slug}">Lanjut belajar</a>` : `<a class="btn alt" href="#/masuk">${icon('login')} Masuk</a>`}</div></div>${orbit()}</section>`}
+        <div class="row"><a class="btn" href="#/materi">Pilih materi →</a>${me ? `<a class="btn alt" href="${slug}">Lanjut belajar</a>` : API.terbatas ? `<a class="btn alt" href="#/simulasi">${icon('flask')} Coba simulasi</a>` : `<a class="btn alt" href="#/masuk">${icon('login')} Masuk</a>`}</div></div>${orbit()}</section>`}
       <section id="materi"><div class="head"><h2>Pilih materi</h2>${mode === 'kursus' ? '' : '<a href="#/kursus">Lihat semua →</a>'}</div>
       <div class="tabs" role="tablist">
         <a class="tab ${seminar ? '' : 'on'}" role="tab" aria-selected="${!seminar}" href="#/materi"><i>${icon('cap')}</i><div><b>Materi Perkuliahan</b><small>1 materi</small><span>Mata kuliah semester: 16 pertemuan, kuis, tugas, UTS dan UAS.</span></div></a>
@@ -129,7 +131,8 @@
       <h1>${esc(c.nama)}</h1><div class="meta"><span class="mono">${esc(c.kode)}</span><span>${c.sks} SKS</span><span>${ms.length} pertemuan</span><span>${ms.filter(m => m.published).length} modul interaktif</span></div>
       <p class="mute">${esc(c.prodi)} · ${esc(c.universitas)}</p>
       <div class="intro"><p>${esc(c.deskripsi)}</p><div class="box"><span class="mono mute">Progres mata kuliah</span>${bar(pct)}</div></div>
-      ${me ? '' : `<div class="notice"><span><b>Materi hanya bisa dibuka setelah masuk.</b> Gunakan NIM yang sudah didaftarkan dosen.</span><a class="btn" href="#/masuk">${icon('login')} Masuk</a></div>`}
+      ${me ? '' : API.terbatas ? `<div class="notice"><span><b>Login kelas belum dibuka.</b> Simulasi dan animasi sudah bisa dicoba tanpa akun.</span><a class="btn" href="#/simulasi">${icon('flask')} Coba simulasi</a></div>`
+        : `<div class="notice"><span><b>Materi hanya bisa dibuka setelah masuk.</b> Gunakan NIM yang sudah didaftarkan dosen.</span><a class="btn" href="#/masuk">${icon('login')} Masuk</a></div>`}
       <details class="box"><summary>Rencana Pembelajaran Semester (OBE)</summary>${c.rps}<p><b>Penilaian:</b> Tugas & kuis ${c.bobot_tugas}% · UTS ${c.bobot_uts}% · UAS ${c.bobot_uas}% · Kehadiran ${c.bobot_hadir}%</p></details>
       <h2 class="sec">Rencana Pembelajaran Mingguan</h2><div class="list">${ms.map(m => {
         const buka = m.published || me?.role === 'dosen';
@@ -181,9 +184,28 @@
     };
   }
 
+  // simulasi dan animasi terbuka untuk siapa saja
+  async function simulasi() {
+    const [c, ms] = await Promise.all([API.course(), API.meetings()]);
+    nav(true); sidebar(c, ms);
+    app.innerHTML = `<div class="narrow"><div class="crumb"><a href="${slug}">${esc(c.nama)}</a>${icon('right')}<span>Simulasi & Animasi</span></div>
+      <h1>Simulasi & Animasi</h1><p class="mute">Bisa dicoba tanpa login. Geser pengaturnya dan lihat hasilnya berubah.</p></div>`;
+    const wrap = app.querySelector('.narrow');
+    ms.filter(m => m.published && window.SIMS[m.sim]).forEach(m => {
+      const h = document.createElement('h2'); h.className = 'sec'; h.textContent = `Pertemuan ${m.nomor} · ${m.judul}`; wrap.append(h);
+      window.SIMS[m.sim].forEach(make => { const box = document.createElement('div'); box.className = 'card'; wrap.append(box); make(box); });
+    });
+    math();
+  }
+
   async function loginPage(aktivasi) {
     const [c, ms] = await Promise.all([API.course(), API.meetings()]);
     nav(true); sidebar(c, ms);
+    if (API.terbatas) {
+      app.innerHTML = `<div class="login"><h1>Masuk</h1><p>Akun kelas belum dibuka. Materi, kuis, tugas, dan nilai tersedia setelah dosen mengaktifkannya.</p>
+        <p><a class="btn" href="#/simulasi">${icon('flask')} Coba simulasi</a></p></div>`;
+      return;
+    }
     app.innerHTML = `<div class="login"><h1>${aktivasi ? 'Aktivasi akun' : 'Masuk'}</h1>
       <p>Masuk untuk membuka materi. Progres belajarmu tersimpan di akun dan bisa dipantau dosen.</p>
       <form><label>NIM<input name="nim" required autocomplete="username"></label>
@@ -198,7 +220,7 @@
       try {
         aktivasi ? await API.activate(nim, f.kode.value.trim(), f.pw.value) : await API.login(nim, f.pw.value);
         const next = sessionStorage.getItem('next'); sessionStorage.removeItem('next');
-        location.hash = next || slug;
+        location.hash = next || ((await API.session())?.role === 'dosen' ? '#/dosen' : slug);
       } catch (e) {
         document.getElementById('e').textContent = aktivasi ? 'Aktivasi gagal. Periksa NIM dan kode, atau akun sudah aktif.' : 'NIM atau password salah.';
       }
@@ -293,6 +315,7 @@
       else if ((p || h === '#/nilai' || h === '#/dosen') && !me) { sessionStorage.setItem('next', h); location.hash = '#/masuk'; }
       else if (p) await meeting(+p[1]);
       else if (h === slug) await kursus();
+      else if (h === '#/simulasi') await simulasi();
       else if (h === '#/nilai') await nilai();
       else if (h === '#/dosen') { const [c, ms] = await Promise.all([API.course(), API.meetings()]); nav(true); sidebar(c, ms); await dosen(); }
       else await home({ '#/seminar':'seminar', '#/materi':'materi', '#/kursus':'kursus' }[h]);
