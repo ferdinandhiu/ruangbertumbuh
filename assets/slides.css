@@ -1,0 +1,102 @@
+/* Slide pemandu: panggung 1280×720, tema navy, selalu terang supaya enak di proyektor */
+body.ada-dek{overflow:hidden}
+.dek{--fg:#0b1440;--text:#27325a;--muted:#59648c;--brand:#1e3a8a;--soft:#e7ecfb;--panel:#fff;--panel2:#e7ecfb;--line:#ccd5f0;--btn:#1e3a8a;--input:#fff;--emas:#f2b134;color-scheme:light;
+  position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;background:#070d2b;color:var(--text);font-family:'Hanken Grotesk',system-ui,sans-serif}
+.dek-panggung{flex:1;position:relative;overflow:hidden;min-height:0}
+.dek-layar{position:absolute;left:50%;top:50%;width:1280px;height:720px;overflow:hidden;background:#f5f7ff;border-radius:18px;transform-origin:center}
+.dek-layar>section{position:absolute;inset:0;padding:84px 72px 32px;opacity:0;visibility:hidden;transform:translateX(36px);transition:opacity .35s,transform .45s cubic-bezier(.2,.8,.2,1),visibility .35s;font-size:22px;line-height:1.5}
+.dek-layar>section.lewat{transform:translateX(-36px)}
+.dek-layar>section.ada{opacity:1;visibility:visible;transform:none;z-index:1}
+.dek-layar>section::before,.dek-layar>section::after{content:'';position:absolute;border-radius:50%;pointer-events:none;border:2px solid rgba(30,58,138,.09)}
+.dek-layar>section::before{width:420px;height:420px;right:-190px;bottom:-200px}
+.dek-layar>section::after{width:250px;height:250px;right:-105px;bottom:-115px;border-style:dashed}
+.dek-layar>section>.isi{position:relative;z-index:1}
+.dek-layar>section.sampul{background:radial-gradient(120% 120% at 85% 15%,#2a47a8 0%,#14225e 45%,#0a1138 100%);color:#d8e0ff;display:flex;align-items:center}
+.sampul::before{width:560px!important;height:560px!important;right:-120px!important;bottom:auto!important;top:80px;border-color:rgba(255,255,255,.16)!important}
+.sampul::after{width:340px!important;height:340px!important;right:-10px!important;bottom:auto!important;top:190px;border-color:rgba(242,177,52,.55)!important;animation:dek-putar 40s linear infinite}
+@keyframes dek-putar{to{transform:rotate(360deg)}}
+.sampul h1{color:#fff;font-size:62px;line-height:1.08;margin:12px 0 18px;max-width:880px;text-wrap:balance}
+.dek .sampul .kicker{color:var(--emas)}.sampul p{max-width:760px}.sampul .nama{margin-top:34px;font-weight:700;color:#fff}.sampul .nama small{display:block;font-weight:400;color:#aebbf0;font-size:18px}
+
+.dek-kop{position:absolute;top:0;left:0;right:0;z-index:3;height:64px;display:flex;align-items:center;gap:18px;padding:0 72px;font-size:14px}
+.dek-kop b{color:var(--brand);font-size:18px;font-weight:900}.dek-kop b span{color:#4f6bd8}
+.dek-kop nav{display:flex;gap:6px;margin:0 auto}
+.dek-kop nav button{border:0;border-radius:99px;padding:4px 14px;background:var(--soft);color:var(--brand);font:600 13px 'Hanken Grotesk',sans-serif;cursor:pointer}
+.dek-kop nav button.on{background:var(--brand);color:#fff}
+.dek-kop small{color:var(--muted);font-weight:600}
+.di-sampul .dek-kop b,.di-sampul .dek-kop b span,.di-sampul .dek-kop small{color:#dbe3ff}.di-sampul .dek-kop nav button{background:rgba(255,255,255,.14);color:#fff}
+
+.dek .kicker{display:block;margin:0;font-size:15px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#4f6bd8}
+.dek section h2{font-size:40px;margin:6px 0 18px;color:var(--fg);text-wrap:balance}
+.dek section h3{font-size:24px;margin:0 0 8px;color:var(--fg)}
+.dek section p{margin:0 0 12px}.dek section ul,.dek section ol{margin:0 0 10px;padding-left:28px}.dek section li{margin:6px 0}
+.dek .dua{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+.dek .tiga{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:stretch}
+.dek .empat{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;align-items:stretch}
+.dek .lebar-kiri{grid-template-columns:1.35fr 1fr}
+.dek .kotak{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px 22px;box-shadow:0 12px 30px -22px rgba(20,34,94,.55);margin-bottom:14px}
+.dek .kotak>:last-child{margin-bottom:0}
+.dek .kotak.tegas{background:linear-gradient(135deg,#14225e,#27439c);color:#e3e9ff;border:0}.dek .tegas h3,.dek .tegas b{color:#fff}
+.dek .kotak.emas{background:#fff7e3;border-color:#f3d48a}
+.dek .angka{font-size:42px;font-weight:900;color:var(--brand);line-height:1.15}.dek .tegas .angka{color:var(--emas)}
+.dek .kecil{font-size:17px;color:var(--muted)}.dek .tegas .kecil{color:#b9c5f4}
+.dek .rumus{text-align:center;font-size:26px;background:var(--soft);border-radius:14px;padding:8px 18px;margin:0 0 14px}
+.dek .katex-display{margin:.45em 0}
+.dek table{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;font-size:20px;margin-bottom:14px}
+.dek th,.dek td{padding:9px 14px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.dek th{background:var(--brand);color:#fff;font-weight:700}
+
+/* tahap: muncul satu per satu saat tombol maju ditekan */
+.dek .tahap>*{opacity:0;transform:translateY(10px);transition:opacity .35s,transform .35s}
+.dek .tahap>.muncul{opacity:1;transform:none}
+/* pertanyaan pilihan */
+.dek .opsi{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.dek .opsi>button{font:600 22px/1.35 'Hanken Grotesk',sans-serif;text-align:left;padding:18px 22px;border-radius:14px;border:2px solid var(--line);background:#fff;color:var(--fg);cursor:pointer;transition:transform .15s,border-color .15s}
+.dek .opsi>button:hover{border-color:var(--brand);transform:translateY(-2px)}
+.dek .opsi>button.benar{background:#e3f6ea;border-color:#1c7c4a}.dek .opsi>button.benar::after{content:' ✓';color:#1c7c4a}
+.dek .opsi>button.salah{background:#fdecea;border-color:#b42318}.dek .opsi>button.salah::after{content:' ✗';color:#b42318}
+.dek .opsi>.umpan{grid-column:1/-1;visibility:hidden;background:#fff7e3;border-radius:12px;padding:12px 18px;margin:0}
+.dek .opsi.terjawab>.umpan{visibility:visible}
+/* buka jawaban */
+.dek button.buka{font:700 18px 'Hanken Grotesk',sans-serif;background:var(--brand);color:#fff;border:0;border-radius:10px;padding:10px 20px;cursor:pointer;margin-bottom:10px}
+.dek .tutup{visibility:hidden;opacity:0;transition:opacity .3s}.dek .tutup.tampak{visibility:visible;opacity:1}
+/* kartu balik */
+.dek .balik{display:grid;perspective:1200px;cursor:pointer;min-height:190px;outline-offset:4px}
+.dek .balik>div{grid-area:1/1;border-radius:16px;padding:20px 22px;backface-visibility:hidden;-webkit-backface-visibility:hidden;transition:transform .55s;border:1px solid var(--line);background:#fff}
+.dek .balik>div:last-child{transform:rotateY(180deg);background:linear-gradient(135deg,#14225e,#27439c);color:#e3e9ff;border:0}
+.dek .balik>div:last-child b{color:#fff}
+.dek .balik.putar>div:first-child{transform:rotateY(-180deg)}.dek .balik.putar>div:last-child{transform:none}
+.dek .tab-kecil{display:flex;gap:8px;margin-bottom:14px}
+.dek .tab-kecil button{font:700 17px 'Hanken Grotesk',sans-serif;border:2px solid var(--brand);background:#fff;color:var(--brand);border-radius:99px;padding:6px 18px;cursor:pointer}
+.dek .tab-kecil button.on{background:var(--brand);color:#fff}
+/* simulasi di dalam slide */
+.dek [data-sim]{background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px 20px;font-size:18px}
+.dek [data-sim] h3{font-size:19px;margin:4px 0}.dek [data-sim] canvas{display:block;margin:4px auto;max-height:330px;width:auto;max-width:100%}
+.dek [data-sim] .controls{margin:4px 0}.dek [data-sim] p{margin:4px 0}
+
+.dek-alat{display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 12px;color:#fff;font-size:15px;flex-wrap:wrap}
+.dek-alat a,.dek-alat button{font:600 15px 'Hanken Grotesk',sans-serif;color:#fff;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:9px;padding:6px 13px;cursor:pointer}
+.dek-alat a:hover,.dek-alat button:hover,.dek-alat button.on{background:rgba(255,255,255,.24)}
+.dek-alat output{display:inline-block;min-width:76px;text-align:center;font:600 15px 'JetBrains Mono',monospace}
+.dek-nav{display:flex;align-items:center;gap:4px}
+.dek-catatan{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);width:min(760px,92vw);background:#fff7e3;color:#3d2c05;border-radius:12px;padding:14px 18px;box-shadow:0 18px 50px rgba(0,0,0,.45);z-index:5;font-size:17px}
+.dek-ikhtisar{position:absolute;inset:0 0 52px 0;z-index:4;overflow:auto;background:rgba(7,13,43,.96);padding:24px;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));align-content:start}
+.dek-ikhtisar button{display:flex;flex-direction:column;gap:6px;text-align:left;min-height:104px;font:600 15px/1.35 'Hanken Grotesk',sans-serif;background:#f5f7ff;color:#0b1440;border:3px solid transparent;border-radius:12px;padding:12px 14px;cursor:pointer}
+.dek-ikhtisar button b{color:#4f6bd8}.dek-ikhtisar button.on,.dek-ikhtisar button:hover{border-color:#f2b134}
+.dek-hitam{position:absolute;inset:0;z-index:9;background:#000}
+
+/* ponsel tegak: dibaca seperti halaman */
+.dek.baca .dek-panggung{overflow:auto;padding:10px}
+.dek.baca .dek-layar{position:static;width:auto;height:auto;background:none;border-radius:0;overflow:visible}
+.dek.baca .dek-kop{display:none}
+.dek.baca .dek-layar>section{position:relative;inset:auto;opacity:1;visibility:visible;transform:none;background:#f5f7ff;border-radius:14px;padding:18px 16px;margin-bottom:10px;font-size:16px;overflow:hidden}
+.dek.baca .dek-layar>section.sampul{background:linear-gradient(140deg,#14225e,#2a47a8);display:block}
+.dek.baca .dek-layar>section::before,.dek.baca .dek-layar>section::after{display:none}
+.dek.baca .sampul h1{font-size:30px}.dek.baca section h2{font-size:23px}.dek.baca section h3{font-size:18px}
+.dek.baca .dua,.dek.baca .tiga,.dek.baca .empat,.dek.baca .opsi{grid-template-columns:1fr}
+.dek.baca table{font-size:14px;display:block;overflow-x:auto}.dek.baca .angka{font-size:30px}.dek.baca .rumus{font-size:17px;overflow-x:auto}
+.dek.baca .opsi>button{font-size:16px;padding:12px 14px}
+.dek.baca .dek-nav,.dek.baca [data-a=penuh],.dek.baca [data-a=jam]{display:none}
+.dek.baca .dek-hitam{display:none}
+@media(prefers-reduced-motion:reduce){.dek *{transition:none!important;animation:none!important}}
+@media print{.dek{display:none}}

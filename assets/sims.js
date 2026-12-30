@@ -16,7 +16,8 @@
     const g = c.getContext('2d'); g.clearRect(0,0,c.width,c.height);
     g.strokeStyle = '#9db5ad'; g.fillStyle = '#41584f'; g.lineWidth = 1; g.font = '14px system-ui';
     g.beginPath(); g.moveTo(40,10); g.lineTo(40,c.height-30); g.lineTo(c.width-10,c.height-30); g.stroke();
-    g.fillText(xlabel, c.width/2-30, c.height-6);
+    // label sumbu di ujung kanan, di atas garis, supaya tidak menimpa angka skala
+    g.fillText(xlabel, c.width - g.measureText(xlabel).width - 12, c.height-36);
     return g;
   }
 
@@ -127,5 +128,127 @@
     draw();
   }
 
-  window.SIMS = { hidrogen: [radial, cloud, spectrum], helium: [helium] };
+  // ---------- Kimia Kuantum: pertemuan 1–2 ----------
+  const H = 6.62607015e-34, C0 = 2.99792458e8, KB = 1.380649e-23, QE = 1.602176634e-19;
+
+  function benda(box) {
+    const $ = el(box, `<h3>Simulasi: pancaran benda hitam</h3>
+      <div class="controls"><label>Suhu <b id="v"></b> <input id="t" type="range" min="3000" max="8000" step="100" value="5800"></label><span class="mute">Garis penuh: Planck. Garis putus: ramalan klasik (Rayleigh–Jeans).</span></div>
+      <canvas width="800" height="300"></canvas><p id="out"></p>`);
+    const c = box.querySelector('canvas');
+    const planck = (l, T) => 2*H*C0*C0 / l**5 / (Math.exp(H*C0/(l*KB*T)) - 1);
+    const klasik = (l, T) => 2*C0*KB*T / l**4;
+    const draw = () => {
+      const T = +$('#t').value, g = axes(c, 'λ (nm)'), maks = 3000;
+      const atas = planck(2.897771955e-3/8000, 8000) * Math.max(.12, (T/8000)**3);
+      const X = nm => 40 + (c.width-60)*nm/maks, Y = v => c.height-30 - (c.height-50)*v/atas;
+      // pita cahaya tampak
+      [[380,'#7c3aed'],[440,'#2563eb'],[500,'#16a34a'],[570,'#eab308'],[600,'#f97316'],[650,'#dc2626']].forEach(([nm, w], k, a) => { g.fillStyle = w; g.globalAlpha = .14; g.fillRect(X(nm), 20, X(a[k+1]?.[0] ?? 750) - X(nm), c.height-50); });
+      g.globalAlpha = 1; g.fillStyle = '#41584f';
+      [500,1000,1500,2000,2500].forEach(v => g.fillText(v, X(v)-12, c.height-14));
+      const garis = (f, warna, putus) => {
+        g.save(); g.beginPath(); g.rect(40, 10, c.width-50, c.height-40); g.clip();
+        g.strokeStyle = warna; g.lineWidth = 3; g.setLineDash(putus); g.beginPath();
+        for (let nm = 60; nm <= maks; nm += 6) { const y = Math.max(-50, Y(f(nm*1e-9, T))); nm === 60 ? g.moveTo(X(nm), y) : g.lineTo(X(nm), y); }
+        g.stroke(); g.restore();
+      };
+      garis(klasik, '#b91c1c', [8,6]); garis(planck, '#1e3a8a', []);
+      $('#v').textContent = T + ' K';
+      $('#out').innerHTML = `Puncak di <b>${Math.round(2.897771955e6/T)} nm</b> · daya pancar <b>${(5.670374e-8*T**4/1e6).toFixed(1)} MW/m²</b>`;
+    };
+    $('#t').oninput = draw; draw();
+  }
+
+  function fotolistrik(box) {
+    const $ = el(box, `<h3>Simulasi: efek fotolistrik</h3>
+      <div class="controls"><label>Logam <select id="m"><option value="2.14">Sesium (2,14 eV)</option><option value="2.28" selected>Natrium (2,28 eV)</option><option value="4.30">Seng (4,30 eV)</option></select></label>
+      <label>λ <b id="vl"></b> <input id="l" type="range" min="150" max="700" step="5" value="400"></label><label>Intensitas <input id="i" type="range" min="1" max="10" value="4"></label></div>
+      <canvas width="800" height="260"></canvas><p id="out"></p>`);
+    const c = box.querySelector('canvas'), g = c.getContext('2d');
+    const warna = nm => nm < 380 ? '#6d28d9' : nm < 450 ? '#4338ca' : nm < 500 ? '#0284c7' : nm < 570 ? '#16a34a' : nm < 590 ? '#ca8a04' : nm < 620 ? '#ea580c' : '#dc2626';
+    let foton = [], elektron = [], t = 0;
+    const baca = () => {
+      const l = +$('#l').value, phi = +$('#m').value, E = 1239.841984/l, ke = E - phi;
+      $('#vl').textContent = l + ' nm';
+      $('#out').innerHTML = `Energi foton <b>${E.toFixed(2)} eV</b> · ${ke > 0 ? `elektron keluar, energi gerak maksimum <b>${ke.toFixed(2)} eV</b>` : '<b>tidak ada elektron</b>, seterang apa pun'} · ambang λ₀ = ${Math.round(1239.841984/phi)} nm`;
+      return { l, ke, i: +$('#i').value };
+    };
+    box.addEventListener('input', () => { elektron = []; baca(); });
+    const langkah = () => {
+      if (!c.isConnected) return;
+      const l = +$('#l').value, ke = 1239.841984/l - +$('#m').value, I = +$('#i').value;
+      t += I;
+      while (t > 24) { t -= 24; foton.push({ x: 120 + Math.random()*520, y: -10 }); }
+      g.clearRect(0,0,c.width,c.height);
+      g.fillStyle = '#8a94ad'; g.fillRect(40, 215, c.width-80, 30); g.fillStyle = '#0b1440'; g.font = '14px system-ui'; g.fillText('permukaan logam', 50, 235);
+      g.fillStyle = warna(l);
+      foton = foton.filter(p => {
+        p.y += 6; p.x += 1.2;
+        g.beginPath(); g.arc(p.x, p.y, 6, 0, 7); g.fill();
+        if (p.y < 212) return true;
+        if (ke > 0) elektron.push({ x: p.x, y: 208, vx: (Math.random()-.5)*2, vy: -(1.5 + 3*Math.sqrt(ke)*(.6 + Math.random()*.4)) });
+        return false;
+      });
+      g.fillStyle = '#b45309';
+      elektron = elektron.filter(e => { e.x += e.vx; e.y += e.vy; g.beginPath(); g.arc(e.x, e.y, 4, 0, 7); g.fill(); return e.y > -10; });
+      requestAnimationFrame(langkah);
+    };
+    baca(); langkah();
+  }
+
+  function debroglie(box) {
+    const $ = el(box, `<h3>Simulasi: panjang gelombang de Broglie</h3>
+      <div class="controls"><label>Benda <select id="b"><option value="e">Elektron</option><option value="p">Proton</option><option value="k">Bola kasti 150 g, 30 m/s</option></select></label>
+      <label>Tegangan <b id="vv"></b> <input id="v" type="range" min="1" max="500" value="100"></label></div>
+      <canvas width="800" height="170"></canvas><p id="out"></p>`);
+    const c = box.querySelector('canvas');
+    const draw = () => {
+      const b = $('#b').value, V = +$('#v').value, m = b === 'p' ? 1.67262e-27 : 9.10938e-31;
+      const lam = b === 'k' ? H/(0.150*30) : H/Math.sqrt(2*m*QE*V), nm = lam*1e9;
+      $('#vv').textContent = b === 'k' ? '—' : V + ' V'; $('#v').disabled = b === 'k';
+      const g = c.getContext('2d'), skala = 1000; // piksel per nm
+      g.clearRect(0,0,c.width,c.height);
+      g.fillStyle = 'rgba(30,58,138,.18)';
+      for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(100 + k*200, 85, 50, 0, 7); g.fill(); }
+      g.fillStyle = '#41584f'; g.font = '14px system-ui'; g.fillText('lingkaran = atom berdiameter 0,1 nm', 12, 20);
+      if (nm*skala >= 3) {
+        g.strokeStyle = '#b45309'; g.lineWidth = 3; g.beginPath();
+        for (let x = 0; x <= c.width; x++) { const y = 85 - 38*Math.sin(2*Math.PI*x/(nm*skala)); x ? g.lineTo(x,y) : g.moveTo(x,y); }
+        g.stroke();
+      } else g.fillText('gelombangnya terlalu pendek untuk digambar pada skala atom', 220, 160);
+      $('#out').innerHTML = `λ = <b>${nm >= 1e-3 ? nm.toFixed(4) + ' nm' : lam.toExponential(2).replace('.', ',') + ' m'}</b>`;
+    };
+    $('#b').onchange = draw; $('#v').oninput = draw; draw();
+  }
+
+  function celah(box) {
+    const $ = el(box, `<h3>Simulasi: celah ganda, satu elektron demi satu</h3>
+      <div class="controls"><button type="button" id="j">▶ Tembakkan</button><button type="button" id="r" class="ghost">Ulangi</button>
+      <label><input type="checkbox" id="a"> Amati celah yang dilewati</label><label>Jarak celah <input id="d" type="range" min="2" max="8" value="4"></label><span>Titik: <b id="n">0</b></span></div>
+      <canvas width="800" height="260"></canvas>`);
+    const c = box.querySelector('canvas'), g = c.getContext('2d');
+    let n = 0, jalan = false, urut = 0;
+    const bersih = () => { n = 0; $('#n').textContent = 0; g.clearRect(0,0,c.width,c.height); };
+    // peluang tiba di posisi u (−1…1): interferensi × selubung satu celah; diamati = dua gumpalan tanpa pita
+    const peluang = u => {
+      if ($('#a').checked) return (Math.exp(-((u-.22)**2)/.07) + Math.exp(-((u+.22)**2)/.07))/2;
+      const beta = 3.6*u, env = beta ? (Math.sin(beta)/beta)**2 : 1;
+      return env * Math.cos(+$('#d').value * Math.PI * u)**2;
+    };
+    const langkah = id => {
+      if (id !== urut || !jalan || !c.isConnected) return;
+      const banyak = n < 40 ? (Math.random() < .25 ? 1 : 0) : Math.min(30, 1 + n/60|0);
+      for (let k = 0; k < banyak && n < 6000; ) {
+        const u = Math.random()*2 - 1;
+        if (Math.random() < peluang(u)) { g.fillStyle = '#1e3a8a'; g.fillRect((u+1)*c.width/2, 8 + Math.random()*(c.height-16), 2.4, 2.4); n++; k++; }
+      }
+      $('#n').textContent = n;
+      if (n < 6000) requestAnimationFrame(() => langkah(id));
+    };
+    $('#j').onclick = () => { jalan = !jalan; $('#j').textContent = jalan ? '❚❚ Jeda' : '▶ Tembakkan'; if (jalan) langkah(++urut); };
+    $('#r').onclick = bersih;
+    $('#a').onchange = $('#d').oninput = bersih;
+  }
+
+  window.SIMS = { hidrogen: [radial, cloud, spectrum], helium: [helium], foton: [benda, fotolistrik], gelombang: [debroglie, celah, spectrum] };
 })();

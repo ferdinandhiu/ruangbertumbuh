@@ -5,7 +5,7 @@
     // Belum ada server: hanya halaman umum dan simulasi yang terbuka.
     const P = window.PUBLIK;
     window.API = P ? { terbatas: true, async session() { return null; }, async logout() {},
-      async course() { return P.course; }, async meetings() { return P.meetings; }, async seminars() { return P.seminar; } } : null;
+      async course() { return P.course; }, async courses() { return P.courses || [P.course]; }, async meetings() { return P.meetings; }, async seminars() { return P.seminar; } } : null;
     return;
   }
   const sesi = {
@@ -52,11 +52,12 @@
     activate: (nim, kode, sandi) => masuk('aktivasi', { nim, kode, sandi }),
     async logout() { sesi.set(null); cache.clear(); },
     async course() { return (await publik()).course; },
+    async courses() { const p = await publik(); return p.courses || [p.course]; },
     async meetings() { return (await publik()).meetings; },
     async seminars() { return (await publik()).seminar; },
     async quizMeetings() { return (await publik()).kuis; },
     async taskMeetings() { return (await publik()).tugas; },
-    async content(n) { const r = await isi(n); return { konten: r.konten, tugas: r.tugas }; },
+    async content(n) { const r = await isi(n); return { konten: r.konten, tugas: r.tugas, slide: r.slide }; },
     async questions(n) { return (await isi(n)).soal; },
     submitQuiz: (n, jawaban) => ubah('kuis', { nomor: n, jawaban }),
     submitAssignment: (n, teks) => ubah('tugas', { nomor: n, isi: teks }),
