@@ -1,6 +1,8 @@
 // Ruang Bertumbuh: server di Google Apps Script, data di Google Sheets milik dosen.
 // Aman untuk repo publik: tidak memuat materi, kunci jawaban, atau data mahasiswa.
 
+/** @OnlyCurrentDoc  izin skrip dibatasi hanya untuk spreadsheet ini */
+
 const KOLOM = {
   // kode = password di kartu login (mahasiswa) atau kode aktivasi (dosen); sampai = masa aktif
   Peserta: ['nim','nama','role','matkul','babyshark','kode','salt','sandi','sampai'],
@@ -16,10 +18,7 @@ const KOLOM = {
 };
 
 // ---------- spreadsheet ----------
-function buku() {
-  const id = PropertiesService.getScriptProperties().getProperty('SHEET');
-  return id ? SpreadsheetApp.openById(id) : SpreadsheetApp.getActiveSpreadsheet();
-}
+function buku() { return SpreadsheetApp.getActiveSpreadsheet(); }
 function lembar(nama) { return buku().getSheetByName(nama); }
 function baca(nama) {
   return lembar(nama).getDataRange().getValues().slice(1)
@@ -279,7 +278,6 @@ function doPost(e) {
 // ---------- dijalankan dosen dari editor Apps Script ----------
 function pasang() {
   const ss = SpreadsheetApp.getActiveSpreadsheet(), prop = PropertiesService.getScriptProperties();
-  prop.setProperty('SHEET', ss.getId());
   if (!prop.getProperty('RAHASIA')) prop.setProperty('RAHASIA', acak() + acak());
   Object.keys(KOLOM).forEach(nama => {
     const s = ss.getSheetByName(nama) || ss.insertSheet(nama);
