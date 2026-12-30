@@ -1,9 +1,16 @@
 // Sambungan ke Google Apps Script (data di Google Sheets milik dosen).
 (() => {
   const C = window.CONFIG;
+  function katalog(data) {
+    const courses = data.courses || [data.course];
+    const ml = window.MATEMATIKA;
+    if (!ml || courses.some(c => c.id === 'ml')) return { ...data, courses };
+    return { ...data, courses: [...courses, { ...ml.course, demo: true }],
+      meetings: [...data.meetings, ...ml.meetings] };
+  }
   if (!C.API_URL) {
     // Belum ada server: hanya halaman umum dan simulasi yang terbuka.
-    const P = window.PUBLIK;
+    const P = window.PUBLIK && katalog(window.PUBLIK);
     window.API = P ? { terbatas: true, async session() { return null; }, async logout() {},
       async course() { return P.course; }, async courses() { return P.courses || [P.course]; }, async meetings() { return P.meetings; }, async seminars() { return P.seminar; } } : null;
     return;
@@ -39,7 +46,7 @@
   }
   async function ubah(aksi, data) { try { return await kirim(aksi, data); } finally { cache.clear(); } }
   const masuk = async (aksi, data) => { const r = await ubah(aksi, data); sesi.set(r.token); };
-  const publik = () => baca('publik');
+  const publik = async () => katalog(await baca('publik'));
   const isi = n => baca('pertemuan', { nomor: n });
   const semua = () => baca('semua');
 
@@ -69,6 +76,7 @@
     extend: (nims, sampai) => ubah('perpanjang', { nims, sampai }),
     today: async () => (await semua()).hari_ini,
     removeStudent: nim => ubah('keluarkan', { nim }),
+    revokeMathAccess: nim => ubah('cabutMatematikaLanjut', { nim }),
     resetAccount: nim => ubah('reset', { nim }),
     saveScore: row => ubah('simpanNilai', row),
     gradeSubmission: (nim, nomor, nilai) => ubah('nilaiTugas', { nim, nomor, nilai }),
