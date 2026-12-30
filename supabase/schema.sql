@@ -12,13 +12,23 @@ create table profiles (
 create table course (
   id int primary key default 1 check (id = 1),
   nama text not null, kode text not null, sks int not null, deskripsi text not null,
+  dosen text not null default '', prodi text not null default '', universitas text not null default '', rps text not null default '',
   bobot_tugas numeric not null, bobot_uts numeric not null, bobot_uas numeric not null, bobot_hadir numeric not null
 );
+-- meetings tampil publik (daftar pertemuan); materi dan tugas ada di meeting_content (hanya peserta).
 create table meetings (
   nomor int primary key, judul text not null, ringkasan text not null default '',
-  published boolean not null default false, sim text, tugas text
+  tag text[] not null default '{}', tingkat text not null default 'Sedang', menit int not null default 100,
+  published boolean not null default false, sim text
 );
-create table meeting_content (nomor int primary key references meetings on delete cascade, konten text not null);
+create table meeting_content (nomor int primary key references meetings on delete cascade, konten text not null, tugas text);
+-- materi seminar: publik bila published
+create table seminar (
+  id serial primary key, judul text not null, ringkasan text not null default '', acara text not null default '',
+  audiens text not null default '', durasi text not null default '',
+  tautan text not null default '' check (tautan = '' or tautan ~* '^https?://'),
+  published boolean not null default true
+);
 create table questions (
   id serial primary key, nomor int not null references meetings on delete cascade,
   urutan int not null, teks text not null, opsi jsonb not null
@@ -74,12 +84,15 @@ alter table answer_keys enable row level security;
 alter table attempts enable row level security;
 alter table submissions enable row level security;
 alter table scores enable row level security;
+alter table seminar enable row level security;
 
 create policy baca_roster on roster for select using (nim = my_nim() or is_dosen());
 create policy dosen_roster on roster for all using (is_dosen()) with check (is_dosen());
 create policy baca_profil on profiles for select using (id = auth.uid() or is_dosen());
-create policy baca_course on course for select using (my_nim() is not null);
-create policy baca_meetings on meetings for select using (my_nim() is not null);
+create policy baca_course on course for select using (true);
+create policy baca_meetings on meetings for select using (true);
+create policy baca_seminar on seminar for select using (published or is_dosen());
+create policy dosen_seminar on seminar for all using (is_dosen()) with check (is_dosen());
 create policy dosen_meetings on meetings for all using (is_dosen()) with check (is_dosen());
 create policy baca_materi on meeting_content for select
   using (is_dosen() or (my_nim() is not null and exists (select 1 from meetings m where m.nomor = meeting_content.nomor and m.published)));
