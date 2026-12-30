@@ -7,6 +7,8 @@ Daftar pertemuan, RPS, dan materi seminar terbuka untuk umum. Isi materi, kuis, 
 - Situs statis (HTML/CSS/JavaScript), di-hosting gratis di GitHub Pages
 - Login dan database di Supabase (paket Free)
 
+Selama `assets/config.js` masih kosong, situs menampilkan info mata kuliah (`assets/publik.js`) dan simulasi saja; login belum aktif.
+
 Repo ini **tidak** memuat isi materi kuliah, kunci jawaban, atau data mahasiswa. Semuanya ada di database, dilindungi Row Level Security.
 
 ## Pemasangan (sekali saja)
