@@ -25,6 +25,10 @@ Jangan membagikan spreadsheet kepada mahasiswa.
 
 Memperbarui skrip: tempel kode baru, simpan, lalu **Deploy → Manage deployments → ikon pensil → New version → Deploy**. Alamatnya tetap.
 
+## Matematika Lanjut
+
+Halaman Matematika Lanjut (MPK 1006) memuat RPS, bacaan Erich Steiner edisi kedua, dan lima simulasi publik. Setelah paket data kelas dipasang pada Apps Script, daftar peserta, kuis, tugas, dan nilai kelas tersedia di menu **Rekap Dosen**. Akses mahasiswa memakai akun Ruang Bertumbuh dengan keanggotaan Matematika Lanjut. Paket materi, soal, dan kunci kuis disimpan di luar repositori publik.
+
 ## Akun mahasiswa dan kartu login
 
 - Di **Rekap Dosen**, unggah CSV berisi NIM dan Nama, lalu aktifkan. Akun baru berlaku 5 bulan sejak hari itu.
