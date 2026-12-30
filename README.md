@@ -1,11 +1,13 @@
 # Ruang Bertumbuh
 
-LMS kecil untuk mata kuliah **Struktur Atom** (16 pertemuan): materi, animasi, simulasi, kuis, tugas, dan rekap nilai. Hanya mahasiswa yang terdaftar yang bisa masuk.
+LMS kecil untuk mata kuliah **Struktur Atom** (16 pertemuan): materi, animasi, simulasi, kuis, tugas, dan rekap nilai, ditambah tab **Materi Seminar** yang terpisah dari perkuliahan.
+
+Daftar pertemuan, RPS, dan materi seminar terbuka untuk umum. Isi materi, kuis, tugas, dan nilai hanya bisa dibuka mahasiswa yang terdaftar.
 
 - Situs statis (HTML/CSS/JavaScript), di-hosting gratis di GitHub Pages
 - Login dan database di Supabase (paket Free)
 
-Repo ini **tidak** memuat materi kuliah, kunci jawaban, atau data mahasiswa. Semuanya ada di database, dilindungi Row Level Security.
+Repo ini **tidak** memuat isi materi kuliah, kunci jawaban, atau data mahasiswa. Semuanya ada di database, dilindungi Row Level Security.
 
 ## Pemasangan (sekali saja)
 
@@ -21,7 +23,8 @@ Repo ini **tidak** memuat materi kuliah, kunci jawaban, atau data mahasiswa. Sem
 - **Rekap Dosen → Peserta**: tambahkan mahasiswa (`NIM;Nama`), lalu bagikan kode aktivasi secara pribadi.
 - Buka/tutup pertemuan, isi UTS/UAS/kehadiran, nilai tugas, unduh rekap CSV.
 - Lupa kata sandi: **Reset akun**, lalu beri kode aktivasi baru. Nilai tidak hilang.
-- Menambah materi: isi tabel `meeting_content`, `questions`, `answer_keys` (urutan soal mulai dari 1), lalu buka pertemuannya.
+- **Materi seminar**: tambahkan dari **Rekap Dosen → Materi seminar** (judul, acara, audiens, durasi, tautan). Tampil untuk umum; taruh berkas di Google Drive atau Canva lalu tempel tautannya.
+- Menambah materi kuliah: isi tabel `meeting_content`, `questions`, `answer_keys` (urutan soal mulai dari 1), lalu buka pertemuannya.
 
 ## Rumus nilai
 
