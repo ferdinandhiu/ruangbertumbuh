@@ -5,7 +5,7 @@
 
 const KOLOM = {
   // kode = password di kartu login (mahasiswa) atau kode aktivasi (dosen); sampai = masa aktif
-  Peserta: ['nim','nama','role','matkul','babyshark','kode','salt','sandi','sampai','kk'],
+  Peserta: ['nim','nama','role','matkul','babyshark','kode','salt','sandi','sampai','kk','ml'],
   Matkul: ['kunci','nilai'],
   Pertemuan: ['nomor','judul','ringkasan','tag','tingkat','menit','published','sim'],
   Materi: ['nomor','konten','tugas','slide'],
@@ -68,7 +68,7 @@ function sandiKartu() {
   return [0,1,2,3,4,5,6,7].map(i => huruf[parseInt(h.substr(i * 2, 2), 16) % huruf.length]).join('');
 }
 function pasangSandi(p, sandi) { p.salt = acak().slice(0, 32); p.sandi = sandiAcak(sandi, p.salt); }
-function profil(p) { return { nim: bersihNim(p.nim), nama: p.nama, role: p.role === 'dosen' ? 'dosen' : 'mahasiswa', matkul: ya(p.matkul), kk: p.role === 'dosen' || ya(p.kk), babyshark: ya(p.babyshark), sampai: p.role === 'dosen' ? '' : tanggal(p.sampai) }; }
+function profil(p) { return { nim: bersihNim(p.nim), nama: p.nama, role: p.role === 'dosen' ? 'dosen' : 'mahasiswa', matkul: ya(p.matkul), kk: p.role === 'dosen' || ya(p.kk), ml: p.role === 'dosen' || ya(p.ml), babyshark: ya(p.babyshark), sampai: p.role === 'dosen' ? '' : tanggal(p.sampai) }; }
 function buatToken(p) {
   const isi = [bersihNim(p.nim), Date.now() + 7 * 864e5, String(p.salt).slice(0, 8)].join('|');
   return isi + '|' + tanda(isi);
@@ -103,8 +103,9 @@ function pertemuan() {
 }
 const tanpaBaris = o => { const x = Object.assign({}, o); delete x._baris; return x; };
 function soal(n) { return baca('Soal').filter(q => +q.nomor === n).sort((a, b) => a.urutan - b.urutan); }
-// pertemuan 1-16 milik Struktur Atom, 101-116 milik Kimia Kuantum
-const ikut = (u, n) => n > 100 ? u.kk : u.matkul;
+// Pertemuan 1–16 untuk Struktur Atom, 101–116 untuk Kimia Kuantum,
+// dan 201–216 untuk Matematika Lanjut.
+const ikut = (u, n) => n > 200 ? u.ml : n > 100 ? u.kk : u.matkul;
 function bolehKuliah(u, n) {
   if (u.role === 'dosen') return;
   if (!ikut(u, n)) throw salah('Akunmu belum terdaftar di mata kuliah ini.');
@@ -128,10 +129,17 @@ function data(nim) {
 const UMUM = {
   publik: () => {
     const sa = matkul();
-    let kk = null;
-    try { kk = JSON.parse(sa.kk); } catch (e) {}
-    delete sa.kk;
-    return { course: sa, courses: [Object.assign({ id: 'sa' }, sa)].concat(kk ? [Object.assign({ id: 'kk' }, kk)] : []),
+    const courses = [];
+    ['kk', 'ml'].forEach(id => {
+      const raw = sa[id];
+      delete sa[id];
+      if (!raw) return;
+      try {
+        const c = JSON.parse(raw);
+        if (c && typeof c === 'object' && c.kode) courses.push(Object.assign({}, c, { id }));
+      } catch (e) { /* Katalog publik tetap dapat dibaca saat entri tambahan belum valid. */ }
+    });
+    return { course: sa, courses: [Object.assign({}, sa, { id: 'sa' }), ...courses],
       meetings: pertemuan(), seminar: baca('Seminar').map(tanpaBaris),
       kuis: [...new Set(baca('Soal').map(q => +q.nomor))], tugas: baca('Materi').filter(m => String(m.tugas) !== '').map(m => +m.nomor) };
   },
@@ -197,7 +205,7 @@ const DOSEN = {
   semua: () => Object.assign(data(null), {
     roster: baca('Peserta').map(p => Object.assign(profil(p), { kartu: String(p.kode) })).sort((a, b) => a.nim.localeCompare(b.nim)), hari_ini: hariIni() }),
   tambahPeserta: d => {
-    const grup = ['kk','babyshark'].indexOf(d.grup) >= 0 ? d.grup : 'matkul';
+    const grup = ['kk','ml','babyshark'].indexOf(d.grup) >= 0 ? d.grup : 'matkul';
     const rows = (d.rows || []).map(r => ({ nim: bersihNim(r.nim), nama: teks(r.nama, 100) }));
     const buruk = rows.find(r => !/^[A-Z0-9]{5,25}$/.test(r.nim) || !r.nama);
     if (buruk) throw salah('Baris tidak valid: ' + buruk.nim);
@@ -206,7 +214,7 @@ const DOSEN = {
     rows.forEach(({ nim, nama }) => {
       let p = ada.find(x => bersihNim(x.nim) === nim);
       if (p) { p[grup] = true; if (p._baris) ubah('Peserta', p); return; }
-      p = { nim, nama, role: 'mahasiswa', matkul: grup === 'matkul', kk: grup === 'kk', babyshark: grup === 'babyshark', kode: sandiKartu(), sampai };
+      p = { nim, nama, role: 'mahasiswa', matkul: grup === 'matkul', kk: grup === 'kk', ml: grup === 'ml', babyshark: grup === 'babyshark', kode: sandiKartu(), sampai };
       pasangSandi(p, p.kode);
       ada.push(p); baru.push(p);
     });
@@ -224,6 +232,11 @@ const DOSEN = {
     kena.forEach(p => { p.sampai = t; ubah('Peserta', p); });
   },
   setBabyShark: d => { const p = orang(bersihNim(d.nim)); if (p) { p.babyshark = d.on === true; ubah('Peserta', p); } },
+  cabutMatematikaLanjut: d => {
+    const p = orang(bersihNim(d.nim));
+    if (!p || p.role === 'dosen') throw salah('Tidak diizinkan.');
+    if (ya(p.ml)) { p.ml = false; ubah('Peserta', p); }
+  },
   keluarkan: d => {
     const nim = bersihNim(d.nim), p = orang(nim);
     if (!p || p.role === 'dosen') throw salah('Tidak diizinkan.');
@@ -235,8 +248,12 @@ const DOSEN = {
     p.kode = sandiKartu(); pasangSandi(p, p.kode); ubah('Peserta', p);
   },
   simpanNilai: d => {
-    const row = { nim: bersihNim(d.nim), uts: skor100(d.uts), uas: skor100(d.uas), kehadiran: skor100(d.kehadiran), mk: d.mk === 'kk' ? 'kk' : '' };
-    if (!orang(row.nim)) throw salah('NIM tidak ditemukan.');
+    const mk = d.mk == null ? '' : d.mk;
+    if (!['', 'sa', 'kk', 'ml'].includes(mk)) throw salah('Mata kuliah tidak dikenal.');
+    const row = { nim: bersihNim(d.nim), uts: skor100(d.uts), uas: skor100(d.uas), kehadiran: skor100(d.kehadiran), mk: mk === 'sa' ? '' : mk };
+    const p = orang(row.nim);
+    if (!p) throw salah('NIM tidak ditemukan.');
+    if (row.mk === 'ml' && !ya(p.ml)) throw salah('Peserta belum terdaftar di Matematika Lanjut.');
     const lama = baca('Nilai').find(s => bersihNim(s.nim) === row.nim && String(s.mk || '') === row.mk);
     if (lama) ubah('Nilai', Object.assign(row, { _baris: lama._baris })); else tambah('Nilai', row);
   },
